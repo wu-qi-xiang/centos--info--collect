@@ -21,11 +21,11 @@ class DurableSchedulerTests(TestCase):
         self.assertIn('agent_health', tasks)
         self.assertEqual(tasks['agent_health'].interval_seconds, 60)
 
-    @override_settings(DEVOPS_SCHEDULER_OPERATOR_SCAN_INTERVAL_SECONDS=123)
-    def test_registry_includes_operator_scan_task(self):
+    def test_registry_excludes_retired_operator_scan_task(self):
         from devops.scheduler import scheduled_task_registry
         tasks = {task.name: task for task in scheduled_task_registry()}
-        self.assertEqual(tasks['operator_scan'].interval_seconds, 123)
+        self.assertNotIn('operator_scan', tasks)
+
     def test_due_task_is_leased_once_and_records_safe_success_summary(self):
         callback = mock.Mock(return_value={'processed': 3, 'ignored': 'must not persist'})
         task = ScheduledTask('test-task', 60, callback)

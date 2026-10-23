@@ -30,14 +30,7 @@
     {% if devops_navigation.can_view_approval %}
     <a class="btn btn-outline-primary btn-sm" href="{% url 'devops:approvals' %}">审批流</a>
     {% endif %}
-    {% if devops_navigation.can_view_metric %}
-    <a class="btn btn-outline-primary btn-sm" href="{% url 'devops:metrics_history' %}">监控历史</a>
-    {% endif %}
-    {% if devops_navigation.can_view_alert %}
-    <a class="btn btn-outline-primary btn-sm" href="{% url 'devops:alert_events' %}">告警记录</a>
-    {% endif %}
     {% if devops_navigation.can_view_security %}
-    <a class="btn btn-outline-primary btn-sm" href="{% url 'devops:notification_channels' %}">通知渠道</a>
     <a class="btn btn-outline-primary btn-sm" href="{% url 'devops:oncall_policies' %}">服务值班</a>
     <a class="btn btn-outline-primary btn-sm" href="{% url 'devops:integration_health' %}">集成健康</a>
     <a class="btn btn-outline-primary btn-sm" href="{% url 'devops:worker_observability' %}">Worker观测</a>

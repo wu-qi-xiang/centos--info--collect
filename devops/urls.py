@@ -45,6 +45,7 @@ urlpatterns = [
     path('api/alert-quality-governance/reviews/<str:suggestion_key>/', api.alert_quality_governance_review, name='api_alert_quality_governance_review'),
     path('api/incidents/', api.incidents, name='api_incidents'),
     path('api/incidents/<int:id>/', api.incident_detail, name='api_incident_detail'),
+    path('api/incidents/<int:id>/closure/', api.incident_closure, name='api_incident_closure'),
     path('api/incidents/<int:id>/postmortem-draft/', api.incident_postmortem_draft, name='api_incident_postmortem_draft'),
     path('api/incidents/<int:id>/timeline/', api.incident_timeline, name='api_incident_timeline'),
     path('api/incidents/<int:id>/assignment/', api.incident_assignment, name='api_incident_assignment'),

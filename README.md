@@ -208,3 +208,7 @@ Jenkins 与 GitLab 可向 CI 状态入口发送受 HMAC 保护的回调。分别
 - 邮件告警依赖 SMTP 配置。
 - 后台任务依赖独立数据库 Worker；部署时必须在 Worker 启动前完成迁移，并持续观察其容器日志和健康状态。
 - 管理员默认可见全部主机；普通用户需要配置主机范围后才能看到对应主机。
+
+Git 知识库与 AI Runbook 审批处置配置见 [知识库使用说明](docs/knowledge_base.md)。
+
+AIOps 事件调查已移除，升级前请阅读 [数据迁移与备份说明](docs/aiops_investigation_retirement.md)。

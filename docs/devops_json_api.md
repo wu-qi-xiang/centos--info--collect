@@ -147,13 +147,8 @@
   - JSON: `{"name": "check uptime", "host_ids": [1, 2], "command": "uptime"}`
   - 请求体不是合法 JSON 时返回 `400` 和 `code: "invalid_json"`。
 
-## AIOps 诊断证据
+## AIOps 分析
 
-- `GET /aiops/api/diagnostic-evidence/?host_id=<id>&window=6h|24h`
-  - 只读主机诊断证据包。需要 session 登录；`host_id` 必须是当前用户通过主机范围授权可见的主机。主机不存在或越权统一返回 `404`；无效主机 ID 或时间窗口返回 `400`。
-  - 调用方至少需要以下任一个模块的只读权限：告警治理、监控历史、命令执行、发布部署。缺少某个模块权限时，该模块拥有的类别会被省略，而不是返回未授权数据。
-  - 权限映射：告警与事件使用告警治理权限，指标状态使用监控历史权限，失败命令使用命令执行权限，发布健康与 CI 投递使用发布部署权限。
-  - 成功仅返回选择的 `host_id`、窗口边界和受限 `evidence[]` 元数据：固定类别、记录 ID、等级/状态、受限摘要、时间及安全关联 ID。不会返回告警正文、事件描述、命令/输出/错误、原始指标值、发布脚本、主机凭据、CI 原始载荷或外部地址。
 - `GET /aiops/api/alert-groups/?window=6h|24h`
   - 需要 session 登录和告警治理模块只读权限；仅按当前用户可见主机聚合 `open`、`processing`、`silenced` 告警。
   - 返回受限公开指标类别（未知类别统一为 `other`）和标准等级（非标准等级统一为 `unknown`）组成的组键、受影响主机数、活动与静默数量、累计重复次数、关联事件状态和固定建议；不返回告警正文、备注、指纹、原始指标或等级、主机 IP、事件标题或任何凭据。
@@ -354,8 +349,6 @@
 
 ## Vue 接入建议
 
-### AIOps Operator Scan
-
 ### AIOps Service Reliability
 
 - `GET /aiops/api/service-reliability/?window=24h|7d|30d`
@@ -371,14 +364,6 @@
   - Requires session login and Command viewer permission; recommendation host must be visible or returns `404`.
   - Returns only recommendation/approval status, execution status/timestamps, safe health verification, and effectiveness classification/author/timestamp. Commands, output, errors, approval text and feedback notes are omitted.
   - An unsubmitted recommendation returns empty approval, execution, verification, and feedback values. The endpoint is read-only.
-
-- `GET /aiops/api/operator-scan/?window=24h`
-  - 认证：需要 session 登录；未登录返回 `401`。
-  - 权限：需要 Alert、Metric、Deployment、Service 四个模块的 viewer 权限；权限不足返回 `403`。
-  - 范围：仅分析 `visible_hosts_for_request` 主机及 `visible_catalog_services` 服务。
-  - `window` 支持 `6h`、`24h`、`7d`，结果有界，包含 `findings`、`counts`、`partial`、固定错误分类和建议摘要。
-  - 安全：仅返回 kind/resource/severity/status/summary/occurred_at 等安全字段，不返回告警原文、命令、凭据、URL 或 Secret 数据；接口只读，不创建任务、审批、审计或通知。
-  - Scheduler：固定 `operator_scan` 任务按 `DEVOPS_SCHEDULER_OPERATOR_SCAN_INTERVAL_SECONDS`（默认 300 秒）运行本地只读聚合，仅记录 scanned/findings/partial/errors 摘要，不持久化 finding、不发送通知。
 
 1. 先用 `bootstrap` 初始化当前用户、权限和菜单可见性。
 2. 页面列表优先使用 `GET` 接口替换模板数据。

@@ -29,6 +29,7 @@ from .models import (
     ServiceSlo,
 )
 from .services import record_alert
+from .models import NotificationLog
 
 
 class IncidentCommandCenterTests(TestCase):
@@ -76,6 +77,45 @@ class IncidentCommandCenterTests(TestCase):
         incidents = alert.incident_set.filter(status__in=['open', 'processing'])
         self.assertEqual(incidents.count(), 1)
         self.assertEqual(incidents.first().severity, 'critical')
+
+    def test_incident_closure_aggregates_scoped_records_without_sensitive_fields(self):
+        alert = AlertEvent.objects.create(
+            host=self.host, metric='cpu', level=AlertEvent.LEVEL_CRITICAL,
+            status=AlertEvent.STATUS_OPEN, message='private alert body',
+        )
+        incident = Incident.objects.create(
+            host=self.host, alert=alert, title='closure incident',
+            severity=Incident.SEVERITY_CRITICAL, status=Incident.STATUS_PROCESSING,
+        )
+        ApprovalRequest.objects.create(
+            request_type=ApprovalRequest.TYPE_COMMAND, title='restart approval',
+            status=ApprovalRequest.STATUS_PENDING, host=self.host,
+        )
+        NotificationLog.objects.create(
+            event_type=NotificationLog.EVENT_ALERT, title='closure incident',
+            content='private notification content', status=NotificationLog.STATUS_SUCCESS,
+        )
+        response = self.client.get(reverse('devops:api_incident_closure', args=[incident.id]))
+        self.assertEqual(response.status_code, 200)
+        closure = response.json()['closure']
+        self.assertEqual([item['id'] for item in closure['alerts']], [alert.id])
+        self.assertNotIn('investigations', closure)
+        self.assertNotIn('investigations', closure['correlation'])
+        self.assertEqual(len(closure['approvals']), 1)
+        self.assertEqual(len(closure['notifications']), 1)
+        self.assertNotIn('message', closure['alerts'][0])
+        self.assertNotIn('content', closure['notifications'][0])
+
+    def test_incident_closure_hides_unscoped_incident(self):
+        hidden_host = NewLinux.objects.create(
+            linux_name='hidden-closure-host', linux_ip='127.0.0.9',
+            linux_hostname='hidden-closure-host', linux_port='22', linux_user='root',
+        )
+        incident = Incident.objects.create(
+            host=hidden_host, title='hidden closure', severity=Incident.SEVERITY_HIGH,
+        )
+        response = self.client.get(reverse('devops:api_incident_closure', args=[incident.id]))
+        self.assertEqual(response.status_code, 404)
 
     def test_operator_can_assign_incident_with_sla_and_append_safe_timeline(self):
         with mock.patch('devops.services.notify_alert'):

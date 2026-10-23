@@ -59,6 +59,7 @@ from .delivery.gitops import build_gitops_service_impacts
 from .delivery.releases import build_release_impact_preview
 from .governance.audit import build_incident_postmortem_draft
 from .governance.incidents import build_incident_command_center, is_overdue
+from .governance.event_closure import build_incident_closure
 from .governance.reliability import build_slo_burn_summary, platform_reliability_summary
 from .config_governance import (
     create_prometheus_rule_draft,
@@ -1857,6 +1858,23 @@ def incident_detail(request, id):
     if error:
         return error
     return JsonResponse({'ok': True, 'incident': serialize_incident(incident, include_timeline=True)})
+
+
+@api_login_required
+@require_http_methods(['GET'])
+def incident_closure(request, id):
+    """Read-only event closure summary across existing operational records."""
+    if not has_role(request, DevOpsRole.ROLE_VIEWER, MODULE_ALERT):
+        return api_error('没有事件闭环查看权限', status=403, code='forbidden')
+    incident, error = get_scoped_incident_or_error(request, id)
+    if error:
+        return error
+    incident = Incident.objects.select_related(
+        'host', 'alert__host', 'deployment_release', 'command_execution',
+    ).prefetch_related('deployment_release__hosts').get(id=incident.id)
+    return JsonResponse({'ok': True, 'closure': build_incident_closure(
+        incident, visible_hosts_for_request(request),
+    )})
 
 
 @api_login_required

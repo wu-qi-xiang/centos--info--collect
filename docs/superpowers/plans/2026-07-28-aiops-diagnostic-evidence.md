@@ -1,5 +1,7 @@
 # AIOps Diagnostic Evidence Pack Implementation Plan
 
+> 已退役：本文为历史设计，事件调查及诊断接口已移除，不代表当前功能。升级说明见 [调查功能移除说明](../../aiops_investigation_retirement.md)。
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Give operators one safe, host-scoped, read-only evidence pack for incident investigation without issuing commands, collecting raw logs, or calling external systems.

@@ -34,7 +34,6 @@ def scheduled_task_registry():
     )
     from .services import probe_configured_integrations, process_integration_health_escalations
     from RemoteLinux.agent_health import evaluate_host_agent_health
-    from aiops.operator_mode import run_scheduled_operator_scan
     return (
         ScheduledTask('monitor', settings.DEVOPS_SCHEDULER_MONITOR_INTERVAL_SECONDS, monitor_send_email),
         ScheduledTask('alertmanager', settings.DEVOPS_SCHEDULER_ALERTMANAGER_INTERVAL_SECONDS, poll_alertmanager_notifications),
@@ -44,7 +43,6 @@ def scheduled_task_registry():
         ScheduledTask('agent_health', settings.DEVOPS_SCHEDULER_AGENT_HEALTH_INTERVAL_SECONDS, evaluate_host_agent_health),
         ScheduledTask('integration_health', settings.DEVOPS_SCHEDULER_INTEGRATION_HEALTH_INTERVAL_SECONDS, probe_configured_integrations),
         ScheduledTask('integration_health_escalation', settings.DEVOPS_SCHEDULER_INTEGRATION_HEALTH_INTERVAL_SECONDS, process_integration_health_escalations),
-        ScheduledTask('operator_scan', settings.DEVOPS_SCHEDULER_OPERATOR_SCAN_INTERVAL_SECONDS, run_scheduled_operator_scan),
     )
 
 

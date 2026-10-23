@@ -1010,3 +1010,37 @@ body.ops-console .ops-bright-workbench .vue-tab:hover { background: #edf5ff; col
     .ops-command-action-status { justify-items: start; grid-auto-flow: column; justify-content: start; align-items: center; }
     .ops-command-action-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+/* P0 event loop workspace: one compact read-only view over existing signals. */
+.ops-incident-hub { display: grid; gap: 10px; min-width: 0; }
+.ops-incident-hub-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 13px 14px; border: 1px solid var(--ops-geist-line); border-radius: 6px; background: var(--ops-geist-surface); }
+.ops-incident-hub-heading h2 { margin: 2px 0 3px; color: var(--ops-geist-text); font-size: 16px; font-weight: 700; }
+.ops-incident-hub-heading p { margin: 0; color: var(--ops-geist-muted); font-size: 12px; }
+.ops-incident-hub-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.ops-incident-hub-stat { display: grid; gap: 4px; padding: 10px; border: 1px solid var(--ops-geist-line); border-radius: 5px; background: var(--ops-geist-surface); }
+.ops-incident-hub-stat span, .ops-incident-hub-stat small { color: var(--ops-geist-muted); font-size: 11px; font-weight: 650; }
+.ops-incident-hub-stat strong { color: var(--ops-geist-text); font-size: 22px; line-height: 1; }
+.ops-incident-hub-stat.is-danger { border-color: #fecaca; background: #fffafa; }
+.ops-incident-hub-stat.is-danger strong { color: var(--ops-geist-red); }
+.ops-incident-hub-stat.is-warning { border-color: #fde68a; background: #fffdf7; }
+.ops-incident-hub-stat.is-warning strong { color: var(--ops-geist-amber); }
+.ops-incident-hub-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); gap: 10px; }
+.ops-incident-signal-list, .ops-incident-next-list, .ops-incident-notification-list { display: grid; gap: 0; }
+.ops-incident-signal, .ops-incident-next, .ops-incident-notification { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 9px 0; border-bottom: 1px solid var(--ops-geist-line); }
+.ops-incident-signal:last-child, .ops-incident-next:last-child, .ops-incident-notification:last-child { border-bottom: 0; }
+.ops-incident-signal-icon { width: 26px; height: 26px; flex: 0 0 26px; display: grid; place-items: center; border-radius: 5px; background: #f5f5f5; color: var(--ops-geist-muted); font-size: 12px; }
+.ops-incident-signal-icon.critical { background: #fef2f2; color: var(--ops-geist-red); }
+.ops-incident-signal-icon.warning, .ops-incident-signal-icon.pending { background: #fffbeb; color: var(--ops-geist-amber); }
+.ops-incident-signal-main, .ops-incident-next > div { min-width: 0; flex: 1 1 auto; }
+.ops-incident-signal .vue-status { flex: 0 0 auto; }
+.ops-incident-next-index { width: 22px; height: 22px; display: grid; place-items: center; border: 1px solid var(--ops-geist-line-strong); border-radius: 4px; color: var(--ops-geist-muted); font-size: 11px; font-weight: 700; }
+.ops-incident-next-arrow { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 4px; background: #eef6ff; color: var(--ops-geist-blue); font-size: 11px; }
+.ops-incident-next-arrow.critical { background: #fef2f2; color: var(--ops-geist-red); }
+.ops-incident-next-arrow.warning, .ops-incident-next-arrow.pending { background: #fffbeb; color: var(--ops-geist-amber); }
+.ops-incident-notification { justify-content: space-between; }
+.ops-incident-notification > div { min-width: 0; }
+@media (max-width: 760px) {
+    .ops-incident-hub-heading { flex-direction: column; }
+    .ops-incident-hub-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .ops-incident-hub-grid { grid-template-columns: minmax(0, 1fr); }
+}

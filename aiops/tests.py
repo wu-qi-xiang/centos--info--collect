@@ -57,7 +57,7 @@ class AiopsDashboardTests(TestCase):
 			reverse('aiops:api_service_reliability'),
 		)
 		static_source = (Path(settings.BASE_DIR) / 'static/js/aiops-vue.js').read_text()
-		for marker in ('serviceReliability.window', 'value="24h"', 'value="7d"', 'value="30d"', 'setInvestigationWindow', 'formatInvestigationDateTime', 'requestId !== this.investigations.requestId', 'investigationResults()', '当前筛选条件没有匹配的调查'):
+		for marker in ('serviceReliability.window', 'value="24h"', 'value="7d"', 'value="30d"'):
 			self.assertIn(marker, static_source)
 		self.assertIn('requestId !== this.serviceReliability.requestId', static_source)
 
@@ -83,16 +83,6 @@ class AiopsDashboardTests(TestCase):
 		self.assertEqual(ApprovalRequest.objects.filter(status=ApprovalRequest.STATUS_PENDING).count(), 1)
 		execute.assert_not_called()
 
-	def test_dashboard_exposes_only_safe_diagnostic_entry_metadata(self):
-		response = self.client.get(reverse('aiops:dashboard'))
-
-		self.assertEqual(response.status_code, 200)
-		payload = response.context['aiops_payload']
-		self.assertEqual(payload['diagnostic_evidence']['endpoint'], reverse('aiops:api_diagnostic_evidence'))
-		self.assertEqual(payload['diagnostic_evidence']['hosts'], [{
-			'id': self.host.id, 'name': 'web-01',
-		}])
-		self.assertNotIn('secret', repr(payload['diagnostic_evidence']))
 
 	def test_dashboard_exposes_alert_group_endpoint_only_with_alert_view_permission(self):
 		from devops.models import DevOpsModulePermission, DevOpsRole
@@ -249,17 +239,6 @@ class AiopsDashboardTests(TestCase):
 		response = self.client.get(reverse('aiops:dashboard'))
 		self.assertTrue(response.context['aiops_payload']['integration']['can_manage'])
 
-	def test_dashboard_exposes_k8s_refresh_only_to_cluster_admin(self):
-		payload = self.client.get(reverse('aiops:dashboard')).context['aiops_payload']
-		self.assertFalse(payload['k8s_analyzer_can_refresh'])
-
-		DevOpsRole.objects.create(user=self.user, role=DevOpsRole.ROLE_ADMIN)
-		DevOpsModulePermission.objects.create(
-			user=self.user, module=DevOpsModulePermission.MODULE_CLUSTER,
-			role=DevOpsRole.ROLE_ADMIN,
-		)
-		payload = self.client.get(reverse('aiops:dashboard')).context['aiops_payload']
-		self.assertTrue(payload['k8s_analyzer_can_refresh'])
 
 	def test_dashboard_exposes_runbook_initiate_template_only_to_command_operator(self):
 		DevOpsRole.objects.create(user=self.user, role=DevOpsRole.ROLE_VIEWER)
@@ -480,12 +459,8 @@ class AiopsDataGovernanceTests(TestCase):
 		self.assertIn('data.integration.can_manage', script)
 		self.assertIn('当前账号没有接入配置管理权限', script)
 		self.assertIn('data.integration.llm_configured', script)
-		self.assertIn('investigation_feedback_endpoint_template', script)
-		self.assertIn('submitInvestigationFeedback', script)
 		self.assertIn('runbook_recommendation_initiate_endpoint_template', script)
 		self.assertIn('initiateRunbookRecommendation', script)
-		self.assertIn("query.set('refresh', '1')", script)
-		self.assertIn('note_present', script)
 		self.assertNotIn('[[ feedback.note ]]', script)
 		self.assertNotIn('保存原始内容', script)
 		self.assertNotIn('调用大模型生成处理建议', script)

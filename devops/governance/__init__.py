@@ -14,8 +14,10 @@ from .reliability_impl import platform_reliability_summary
 from .slo_burn import build_slo_burn_summary
 from .public_status import build_public_status
 from .vulnerability_impl import record_vulnerability_finding
+from .event_closure import build_incident_closure
 __all__ = [
     "build_incident_command_center",
+    "build_incident_closure",
     "build_incident_postmortem_draft",
     "build_public_status",
     "build_slo_burn_summary",

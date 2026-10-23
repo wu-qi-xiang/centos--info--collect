@@ -227,6 +227,12 @@ class CriticalOperationsFlowTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         payload = response.context['aiops_payload']
+        for retired_key in ('investigation_timelines', 'investigations_endpoint',
+                            'investigation_feedback_endpoint_template', 'investigation_scope',
+                            'diagnostic_evidence', 'operator_scan_endpoint',
+                            'k8s_analyzer_endpoint_template', 'k8s_analyzer_can_refresh', 'k8s_clusters'):
+            self.assertNotIn(retired_key, payload)
+        self.assertNotIn('investigation_timelines', payload['counts'])
         self.assertIsInstance(payload['change_impacts'], list)
         self.assertEqual(payload['counts']['change_impacts'], len(payload['change_impacts']))
         serialized = json.dumps(payload['change_impacts'], ensure_ascii=False)

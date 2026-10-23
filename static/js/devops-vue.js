@@ -53,6 +53,7 @@
                 deployments: [],
                 files: [],
                 incidents: [],
+                notifications: { loading: false, available: false, channels: [], logs: [], error: '' },
                 inspectionRecommendations: [],
                 serviceCatalog: [],
                 cloudResources: [],
@@ -61,7 +62,6 @@
                 featureAccess: { incidents: false, commandCenter: false, serviceCost: false, deliveryGates: false },
                 commandCenter: { loading: false, error: '', counts: {}, timeline: [], actionSummary: {}, updatedAt: '' },
                 integrationReadiness: { loading: false, error: '', worker: null, connectors: [], collections: [], blueprints: [], plans: [], collecting: null, planning: null },
-                notifications: { channels: [], logs: [] },
                 auditLogs: [],
                 approvalComments: {},
                 approvalBusy: null,
@@ -76,16 +76,15 @@
                     { key: 'hosts', label: '主机', icon: 'fas fa-server', group: 'execution' },
                     { key: 'commands', label: '命令', icon: 'fas fa-terminal', permission: 'command', group: 'execution' },
                     { key: 'tasks', label: '任务', icon: 'fas fa-layer-group', permission: 'task', group: 'execution' },
-                    { key: 'metrics', label: '指标', icon: 'fas fa-chart-line', permission: 'metric', group: 'execution' },
                     { key: 'approvals', label: '审批', icon: 'fas fa-shield-alt', permission: 'approval', group: 'governance' },
                     { key: 'deployments', label: '发布', icon: 'fas fa-rocket', permission: 'deployment', group: 'delivery' },
                     { key: 'command-center', label: '事件指挥', icon: 'fas fa-tower-broadcast', feature: 'commandCenter', group: 'governance' },
+                    { key: 'incident-hub', label: '事件闭环', icon: 'fas fa-arrows-to-circle', feature: 'commandCenter', group: 'governance' },
                     { key: 'incidents', label: '事件与巡检', icon: 'fas fa-triangle-exclamation', feature: 'incidents', group: 'governance' },
                     { key: 'service-cost', label: '服务与云成本', icon: 'fas fa-cloud', feature: 'serviceCost', group: 'governance' },
                     { key: 'delivery-gates', label: 'CI 发布门禁', icon: 'fas fa-code-branch', feature: 'deliveryGates', group: 'delivery' },
                     { key: 'integration-readiness', label: '集成就绪度', icon: 'fas fa-heart-pulse', feature: 'integrationReadiness', group: 'delivery' },
                     { key: 'files', label: '文件', icon: 'fas fa-file-arrow-up', permission: 'file', group: 'delivery' },
-                    { key: 'notifications', label: '通知', icon: 'fas fa-bullhorn', permission: 'notification', group: 'governance' },
                     { key: 'audit', label: '审计', icon: 'fas fa-clipboard-list', permission: 'audit', group: 'governance' },
                 ],
             };
@@ -180,6 +179,35 @@
             commandCenterActionSummary() {
                 return this.commandCenter.actionSummary || {};
             },
+            incidentHubItems() {
+                const alerts = this.recentAlerts.map((item) => ({
+                    key: `hub-alert-${item.id}`, kind: '告警', icon: 'fas fa-bell', tone: item.level === 'critical' ? 'critical' : 'warning',
+                    title: item.message || '未命名告警', meta: [item.host && item.host.name, item.level_label || item.level, item.created_at].filter(Boolean),
+                    status: item.status || 'open', statusLabel: item.status_label || '待处理',
+                }));
+                const incidents = (this.incidents || []).slice(0, 8).map((item) => ({
+                    key: `hub-incident-${item.id}`, kind: '事件', icon: 'fas fa-triangle-exclamation', tone: item.severity === 'critical' ? 'critical' : 'warning',
+                    title: item.title || `事件 #${item.id}`, meta: [item.owner ? `负责人 ${item.owner}` : '', item.sla_due_at ? `SLA ${item.sla_due_at}` : ''].filter(Boolean),
+                    status: item.status || 'open', statusLabel: item.status_label || item.status || '开放',
+                }));
+                const approvals = this.pendingApprovals.slice(0, 8).map((item) => ({
+                    key: `hub-approval-${item.id}`, kind: '审批', icon: 'fas fa-shield-halved', tone: 'pending',
+                    title: item.title || `审批 #${item.id}`, meta: [item.request_type_label, item.requester].filter(Boolean),
+                    status: 'pending', statusLabel: '待审批',
+                }));
+                return alerts.concat(incidents, approvals).slice(0, 12);
+            },
+            incidentHubNextActions() {
+                const actions = [];
+                (this.commandCenter.timeline || []).slice(0, 5).forEach((item) => actions.push({
+                    key: `timeline-${item.kind || 'event'}-${item.id || item.occurred_at}`, title: item.title || `${item.kind || '事件'} #${item.id || '-'}`,
+                    meta: [item.occurred_at, item.status].filter(Boolean), tone: item.level || item.status || 'pending',
+                }));
+                const summary = this.commandCenterActionSummary;
+                if (summary.overdue) actions.unshift({ key: 'overdue', title: '处理逾期行动项', meta: [`${summary.overdue} 项需要升级`], tone: 'critical' });
+                if (this.pendingApprovals.length) actions.push({ key: 'approval', title: '完成待审批变更评审', meta: [`${this.pendingApprovals.length} 项待处理`], tone: 'pending' });
+                return actions.slice(0, 6);
+            },
             hostMetrics() {
                 return (this.dashboard && this.dashboard.host_metrics) || [];
             },
@@ -266,16 +294,13 @@
                     this.deployments = deployments.results || [];
                     this.files = files.results || [];
                     const permissions = (this.bootstrap && this.bootstrap.permissions) || {};
-                    this.notifications = { channels: [], logs: [] };
                     this.auditLogs = [];
-                    if (permissions.notification) {
-                        this.notifications = await apiFetch('/devops/api/notifications/');
-                    }
                     if (permissions.audit) {
                         await this.loadAuditLogs();
                     }
                     await this.loadWorkflowSummaries();
                     await this.loadCommandCenter();
+                    await this.loadNotifications();
                     await this.loadIntegrationReadiness();
                     if (!this.visibleTabs.some((tab) => tab.key === this.activeTab)) this.activeTab = 'dashboard';
                     if (!this.commandForm.host_id && this.hosts.length) this.commandForm.host_id = this.hosts[0].id;
@@ -361,6 +386,19 @@
                 } finally {
                     state.loading = false;
                 }
+            },
+            async loadNotifications() {
+                const state = this.notifications;
+                state.loading = true; state.error = '';
+                try {
+                    const payload = await apiFetch('/devops/api/notifications/?limit=12');
+                    state.channels = payload.channels || [];
+                    state.logs = payload.logs || [];
+                    state.available = true;
+                } catch (error) {
+                    state.channels = []; state.logs = []; state.available = false;
+                    state.error = error.message || '通知摘要加载失败';
+                } finally { state.loading = false; }
             },
             async loadIntegrationReadiness() {
                 const state = this.integrationReadiness;
@@ -561,10 +599,10 @@
                     deployments: this.deployments.length,
                     incidents: this.incidents.length,
                     'command-center': this.commandCenter.timeline.length + (this.commandCenterActionSummary.open || 0) + (this.commandCenterActionSummary.in_progress || 0),
+                    'incident-hub': this.incidentHubItems.length,
                     'service-cost': this.serviceCatalog.length,
                     'delivery-gates': this.ciDeliveries.length,
                     files: this.files.length,
-                    notifications: (this.notifications.channels || []).length,
                     audit: this.auditLogs.length,
                 };
                 return countMap[key] || '';
@@ -889,6 +927,24 @@
                     </template>
                 </section>
 
+                <section v-if="activeTab === 'incident-hub'" class="ops-incident-hub" aria-label="事件闭环工作台">
+                    <div class="ops-incident-hub-heading">
+                        <div><div class="ops-command-center-kicker">P0 · 事件闭环</div><h2>从信号到行动</h2><p>统一查看告警、事件、审批和通知状态，明确当前最该做的下一步。</p></div>
+                        <div class="ops-command-center-actions"><small class="vue-row-meta" v-if="lastLoadedAt">数据更新于 [[ lastLoadedAt ]]</small><button class="btn btn-sm btn-outline-primary" type="button" :disabled="refreshing" @click="refresh"><i class="fas fa-rotate" :class="{'fa-spin': refreshing}" aria-hidden="true"></i>刷新闭环</button></div>
+                    </div>
+                    <div class="ops-incident-hub-stats">
+                        <div class="ops-incident-hub-stat is-danger"><span>待处理信号</span><strong>[[ incidentHubItems.length ]]</strong><small>告警、事件、审批</small></div>
+                        <div class="ops-incident-hub-stat"><span>开放事件</span><strong>[[ commandCenterCounts.open_incidents || incidents.length || 0 ]]</strong><small>当前授权范围</small></div>
+                        <div class="ops-incident-hub-stat is-warning"><span>待审批</span><strong>[[ pendingApprovals.length ]]</strong><small>需人工确认</small></div>
+                        <div class="ops-incident-hub-stat"><span>通知渠道</span><strong>[[ notifications.channels.length ]]</strong><small>[[ notifications.available ? '已接入' : '未授权/未配置' ]]</small></div>
+                    </div>
+                    <div class="ops-incident-hub-grid">
+                        <section class="vue-panel" aria-labelledby="incident-hub-signals-title"><div class="vue-panel-header"><h3 id="incident-hub-signals-title" class="vue-panel-title"><i class="fas fa-wave-square"></i>待处理信号</h3><span class="vue-panel-count">[[ incidentHubItems.length ]] 条</span></div><div class="vue-panel-body"><div class="ops-incident-signal-list" v-if="incidentHubItems.length"><div class="ops-incident-signal" v-for="item in incidentHubItems" :key="item.key"><span class="ops-incident-signal-icon" :class="item.tone"><i :class="item.icon" aria-hidden="true"></i></span><div class="ops-incident-signal-main"><div class="vue-row-title">[[ item.title ]]</div><div class="vue-row-meta"><span>[[ item.kind ]]</span><span v-for="meta in item.meta" :key="meta">[[ meta ]]</span></div></div><span class="vue-status" :class="statusClass(item.status)">[[ item.statusLabel ]]</span></div></div><div class="vue-empty" v-else>当前没有待处理的告警、事件或审批。</div></div></section>
+                        <section class="vue-panel" aria-labelledby="incident-hub-actions-title"><div class="vue-panel-header"><h3 id="incident-hub-actions-title" class="vue-panel-title"><i class="fas fa-list-check"></i>下一步动作</h3><span class="vue-panel-count">[[ incidentHubNextActions.length ]] 项</span></div><div class="vue-panel-body"><div class="ops-incident-next-list" v-if="incidentHubNextActions.length"><div class="ops-incident-next" v-for="(item, index) in incidentHubNextActions" :key="item.key"><span class="ops-incident-next-index">[[ index + 1 ]]</span><div><div class="vue-row-title">[[ item.title ]]</div><div class="vue-row-meta"><span v-for="meta in item.meta" :key="meta">[[ meta ]]</span></div></div><span class="ops-incident-next-arrow" :class="item.tone"><i class="fas fa-arrow-right" aria-hidden="true"></i></span></div></div><div class="vue-empty" v-else>暂无待跟进动作，系统处于稳定状态。</div></div></section>
+                    </div>
+                    <section class="vue-panel" aria-labelledby="incident-hub-notifications-title"><div class="vue-panel-header"><h3 id="incident-hub-notifications-title" class="vue-panel-title"><i class="fas fa-paper-plane"></i>通知摘要</h3><span class="vue-panel-count">[[ notifications.logs.length ]] 条记录</span></div><div class="vue-panel-body"><div v-if="notifications.loading" class="vue-empty">正在加载通知摘要...</div><div v-else-if="notifications.error" class="vue-empty">[[ notifications.error ]]</div><div v-else-if="notifications.logs.length" class="ops-incident-notification-list"><div class="ops-incident-notification" v-for="log in notifications.logs.slice(0, 6)" :key="log.id"><div><div class="vue-row-title">[[ log.event_type_label || log.event_type || '通知事件' ]]</div><div class="vue-row-meta"><span>[[ log.channel_name || log.channel || '-' ]]</span><span>[[ log.created_at || '-' ]]</span></div></div><span class="vue-status" :class="statusClass(log.status)">[[ log.status_label || log.status || '-' ]]</span></div></div><div v-else class="vue-empty">暂无通知记录或当前账号无通知权限。</div></div></section>
+                </section>
+
                 <section v-if="activeTab === 'incidents'" class="vue-grid">
                     <div class="vue-panel">
                         <div class="vue-panel-header"><h2 class="vue-panel-title"><i class="fas fa-triangle-exclamation"></i>事件工单</h2><span class="vue-panel-count">[[ incidents.length ]] 条</span></div>
@@ -944,33 +1000,6 @@
                             </div>
                         </div>
                         <div class="vue-empty" v-else>暂无文件分发记录</div>
-                    </div>
-                </section>
-
-                <section v-if="activeTab === 'notifications'" class="vue-grid">
-                    <div class="vue-panel">
-                        <div class="vue-panel-header"><h2 class="vue-panel-title"><i class="fas fa-bullhorn"></i>通知渠道</h2><span class="vue-panel-count">[[ notifications.channels.length ]] 个</span></div>
-                        <div class="vue-panel-body">
-                            <div class="vue-command-list" v-if="notifications.channels.length">
-                                <div class="vue-command-row" v-for="channel in notifications.channels" :key="channel.id">
-                                    <div class="vue-row-main"><div class="vue-row-title">[[ channel.name ]]</div><div class="vue-row-meta"><span>[[ channel.channel_type_label ]]</span><span>告警 [[ channel.notify_alert ? '开启' : '关闭' ]]</span><span>审批 [[ channel.notify_approval ? '开启' : '关闭' ]]</span><span>发布 [[ channel.notify_deployment ? '开启' : '关闭' ]]</span></div></div>
-                                    <span class="vue-status" :class="channel.enabled ? 'success' : 'blocked'"><i :class="channel.enabled ? 'fas fa-check-circle' : 'fas fa-ban'"></i>[[ channel.enabled ? '启用' : '停用' ]]</span>
-                                </div>
-                            </div>
-                            <div class="vue-empty" v-else>暂无通知渠道</div>
-                        </div>
-                    </div>
-                    <div class="vue-panel">
-                        <div class="vue-panel-header"><h2 class="vue-panel-title"><i class="fas fa-clock-rotate-left"></i>通知日志</h2><span class="vue-panel-count">[[ notifications.logs.length ]] 条</span></div>
-                        <div class="vue-panel-body">
-                            <div class="vue-command-list" v-if="notifications.logs.length">
-                                <div class="vue-command-row" v-for="log in notifications.logs" :key="log.id">
-                                    <div class="vue-row-main"><div class="vue-row-title">[[ log.title ]]</div><div class="vue-row-meta"><span>[[ log.channel || '-' ]]</span><span>[[ log.event_type_label ]]</span><span>[[ log.created_at || '-' ]]</span></div><div class="vue-row-note">[[ shortText(log.response || '-', 90) ]]</div></div>
-                                    <span class="vue-status" :class="statusClass(log.status)"><i :class="statusIcon(log.status)"></i>[[ log.status_label ]]</span>
-                                </div>
-                            </div>
-                            <div class="vue-empty" v-else>暂无通知日志</div>
-                        </div>
                     </div>
                 </section>
 

@@ -1,17 +1,13 @@
 from django.urls import path
 
 from . import views
+from .knowledge_views import knowledge_base
 
 
 app_name = 'aiops'
 
 urlpatterns = [
-	path('api/operator-scan/', views.operator_scan, name='api_operator_scan'),
-	path('api/k8s-analyzer/<int:cluster_id>/', views.k8s_analyzer, name='api_k8s_analyzer'),
-	path('api/investigations/', views.investigations, name='api_investigations'),
-	path('api/investigations/<int:investigation_id>/', views.investigations, name='api_investigation_detail'),
-	path('api/investigations/<int:investigation_id>/feedback/', views.investigation_feedback, name='api_investigation_feedback'),
-	path('api/diagnostic-evidence/', views.diagnostic_evidence, name='api_diagnostic_evidence'),
+	path('knowledge/', knowledge_base, name='knowledge_base'),
 	path('api/alert-groups/', views.alert_groups, name='api_alert_groups'),
 	path('api/alert-quality-governance/', views.alert_quality_governance, name='api_alert_quality_governance'),
 	path('api/signal-freshness/', views.signal_freshness, name='api_signal_freshness'),
