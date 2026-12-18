@@ -1,4 +1,7 @@
 import time
+import math
+from django.core.cache import cache
+from .collection import collect_hosts
 
 from PyLinux.settings import EMAIL_HOST_USER
 from .models import Monitor
@@ -21,7 +24,7 @@ def parse_percent(value, default=None):
         return default
     if number > 1:
         number = number / 100.0
-    if number < 0 or number > 1:
+    if not math.isfinite(number) or number < 0 or number > 1:
         return default
     return number
 
@@ -35,6 +38,8 @@ def send_threshold_alert(host, metric, value, threshold, monitor_email, subject)
         print("%s 未获取到 %s 使用率" % (host.linux_name, metric))
         return
     record_metric_sample(host, metric, value)
+    if threshold is None:
+        return
     if value < threshold:
         resolve_alert(host, metric, '%s 使用率恢复正常：%s' % (metric, value))
         print("%s %s 显示正常" % (host.linux_name, metric))
@@ -58,8 +63,17 @@ def send_threshold_alert(host, metric, value, threshold, monitor_email, subject)
 
 
 def record_collection_failure(host, exc):
-    message = "主机%s监控采集失败：%s" % (host.linux_name or host.linux_ip, describe_ssh_error(exc))
+    message = '监控采集失败'
     return record_alert(host, 'collector', message, AlertEvent.LEVEL_CRITICAL)
+
+
+def _collect(host):
+    ssh = create_host_ssh_client(host)
+    try:
+        ssh.collection_timeout = 5
+        return collect_remote_usage(ssh)
+    finally:
+        ssh.close()
 
 
 def monitor_send_email():
@@ -76,39 +90,44 @@ def monitor_send_email():
     #         # send_mail(subject, message, EMAIL_HOST_USER, [monitor_email], fail_silently=False,)
 
     # 获取告警设定值，当前系统只使用第一条配置。
-    monitor = Monitor.objects.first()
-    if not monitor:
-        print("未配置告警阈值，跳过本次监控")
-        return
-
-    monitor_email = monitor.monitor_email
-    monitor_cpu = parse_percent(monitor.monitor_cpu)
-    monitor_mem = parse_percent(monitor.monitor_men)
-    monitor_disk = parse_percent(monitor.monitor_disk)
-    if monitor_cpu is None or monitor_mem is None or monitor_disk is None:
-        print("告警阈值格式错误，跳过本次监控")
-        return
-
-    # 获取远端主机的IP，账号，密码
-    linux_info = NewLinux.objects.all()
-    for linux in linux_info:
-        ssh = None
-        try:
-            # 账号密码登录选项，避免服务器拒绝连接
-            ssh = create_host_ssh_client(linux)
-            usage = collect_remote_usage(ssh)
-            resolve_alert(linux, 'collector', '监控采集恢复正常')
-            subject = "LINUX服务器告警信息"
-            send_threshold_alert(linux, 'cpu', usage.get('cpu'), monitor_cpu, monitor_email, subject)
-            send_threshold_alert(linux, 'memory', usage.get('memory'), monitor_mem, monitor_email, subject)
-            send_threshold_alert(linux, 'disk', usage.get('disk'), monitor_disk, monitor_email, subject)
-        except Exception as e:
-            record_collection_failure(linux, e)
-            print("远程连接或采集失败：%s，主机：%s" % (describe_ssh_error(e), linux.linux_name))
-        finally:
-            if ssh:
-                ssh.close()
-    cleanup_metric_samples()
+    stats = dict(success=0, failed=0, timeout=0, skipped=0, max_latency_ms=0, alert_errors=0)
+    lock = 'monitor:collection:active'
+    token = time.monotonic_ns()
+    if not cache.add(lock, token, 600):
+        stats['skipped'] = 1
+        return stats
+    try:
+        config = Monitor.objects.first() or Monitor()
+        thresholds = dict(cpu=parse_percent(config.monitor_cpu), memory=parse_percent(config.monitor_men),
+                          disk=parse_percent(config.monitor_disk))
+        for host, usage, error, elapsed in collect_hosts(NewLinux.objects.order_by('pk'), _collect):
+            stats['max_latency_ms'] = max(stats['max_latency_ms'], int(elapsed * 1000))
+            stats['timeout'] += int(error == 'timeout')
+            if error == 'capacity':
+                stats['skipped'] += 1
+                continue
+            valid = {k: v for k, v in (usage or {}).items() if k in thresholds and
+                     isinstance(v, (int, float)) and 0 <= v <= 1}
+            failed = len(valid) != len(thresholds)
+            stats['failed' if failed else 'success'] += 1
+            for metric, value in valid.items():
+                try:
+                    send_threshold_alert(host, metric, value, thresholds[metric], config.monitor_email, 'LINUX服务器告警信息')
+                except Exception:
+                    stats['alert_errors'] += 1
+            try:
+                if failed:
+                    record_collection_failure(host, error)
+                else:
+                    resolve_alert(host, 'collector', '监控采集恢复正常')
+            except Exception:
+                stats['alert_errors'] += 1
+        cleanup_metric_samples()
+        AuditLog.objects.create(user='system', action='监控采集', target_type='MetricSample', detail=str(stats))
+        return stats
+    finally:
+        if cache.get(lock) == token:
+            cache.delete(lock)
 
 
 def poll_alertmanager_notifications():
