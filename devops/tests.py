@@ -4089,6 +4089,20 @@ class DevOpsViewTests(TestCase):
         self.assertContains(response, 'SSH连接超时')
         self.assertContains(response, '命令超时')
 
+    def test_vue_task_center_links_to_scoped_task_detail(self):
+        task = BatchTask.objects.create(
+            name='vue detail task',
+            command='uptime',
+            status=BatchTask.STATUS_RUNNING,
+            created_by=self.user.user,
+        )
+        task.hosts.add(self.host)
+
+        response = self.client.get(reverse('devops:vue_app'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, ':href="`/devops/tasks/${task.id}/`"')
+
     @mock.patch('devops.services.create_host_ssh_client', side_effect=socket.timeout('timed out'))
     def test_execute_command_record_classifies_ssh_error(self, create_host_ssh_client):
         record = CommandExecution.objects.create(
