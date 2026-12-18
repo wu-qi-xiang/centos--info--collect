@@ -102,7 +102,8 @@ def create_host_ssh_client(host, timeout=8):
 
 
 def run_command(client, command, default=''):
-    stdin, stdout, stderr = client.exec_command(command)
+    timeout = getattr(client, 'collection_timeout', None)
+    stdin, stdout, stderr = client.exec_command(command, **({'timeout': timeout} if timeout else {}))
     output = stdout.read().decode().strip()
     error = stderr.read().decode().strip()
     if error and not output:

@@ -67,3 +67,17 @@ class AlertNotificationConfig(models.Model):
     def save(self, *args, **kwargs):
         self.webhook_url = encrypt_text(self.webhook_url)
         super(AlertNotificationConfig, self).save(*args, **kwargs)
+
+
+class AlertDelivery(models.Model):
+    event = models.ForeignKey('devops.AlertEvent', on_delete=models.CASCADE)
+    route = models.CharField(max_length=24)
+    channel_id = models.PositiveIntegerField()
+    phase = models.CharField(max_length=20)
+    state = models.CharField(max_length=16, default='pending')
+    attempts = models.PositiveIntegerField(default=0)
+    due = models.DateTimeField(db_index=True)
+    created = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ('event', 'route', 'channel_id', 'phase')

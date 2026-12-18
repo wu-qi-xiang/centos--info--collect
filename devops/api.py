@@ -322,6 +322,8 @@ def serialize_command(record):
         'status': record.status,
         'status_label': label(record, 'status'),
         'duration_ms': record.duration_ms,
+        'exit_code': record.exit_code,
+        'failure_kind': record.failure_kind,
         'created_by': record.created_by,
         'created_at': iso(record.created_at),
         'finished_at': iso(record.finished_at),

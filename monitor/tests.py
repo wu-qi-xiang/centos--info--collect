@@ -2056,12 +2056,12 @@ class MonitorSecurityTests(TestCase):
 		self.assertTrue(data['ok'])
 		self.assertEqual(data['received'], 2)
 		self.assertEqual(data['firing'], 1)
-		self.assertEqual(data['matched_notifications'], 1)
-		self.assertEqual(data['pushed'], 1)
-		send_mock.assert_called_once()
-		self.assertEqual(send_mock.call_args[0][0].id, bound_wecom.id)
-		self.assertIn('绑定告警', send_mock.call_args[0][1])
-		content = send_mock.call_args[0][2]
+		self.assertEqual(data['matched_notifications'], 2)
+		self.assertEqual(data['pushed'], 2)
+		self.assertEqual({c.args[0].provider for c in send_mock.call_args_list}, {'wecom', 'feishu'})
+		call = next(c for c in send_mock.call_args_list if c.args[0].id == bound_wecom.id)
+		self.assertIn('绑定告警', call.args[1])
+		content = call.args[2]
 		self.assertIn('Alertmanager：Bound Alertmanager', content)
 		self.assertIn('主机：node-1', content)
 		self.assertIn('状态：firing', content)
@@ -2293,7 +2293,7 @@ class MonitorSecurityTests(TestCase):
 			'annotations': {'description': 'CPU 使用率过高'},
 		}], dedupe=True)
 
-		self.assertEqual(result['attempted'], 1)
+		self.assertEqual(result['attempted'], 0)
 		self.assertEqual(result['pushed'], 0)
 		self.assertEqual(result['silenced'], 1)
 		self.assertEqual(result['results'], [])

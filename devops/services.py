@@ -52,6 +52,7 @@ except ImportError:
 json_module = json
 
 from RemoteLinux.ssh_utils import create_host_ssh_client, describe_ssh_error
+from RemoteLinux.command_result import read_result
 from .models import (
     AlertEvent,
     AlertHistory,
@@ -1349,6 +1350,12 @@ def process_background_job(job):
 
     if isinstance(obj, CommandExecution):
         finalize_command_approval(obj)
+    if obj.status not in ('success', 'rolled_back'):
+        BackgroundJob.objects.filter(id=job.id, status=BackgroundJob.STATUS_RUNNING).update(
+            status=BackgroundJob.STATUS_FAILED, finished_at=timezone.now(),
+            error=getattr(obj, 'failure_kind', '') or obj.status,
+        )
+        return False
     BackgroundJob.objects.filter(id=job.id, status=BackgroundJob.STATUS_RUNNING).update(
         status=BackgroundJob.STATUS_SUCCESS,
         finished_at=timezone.now(),
@@ -2435,18 +2442,6 @@ def command_output_max_bytes():
     return max(1, int(getattr(settings, 'DEVOPS_COMMAND_OUTPUT_MAX_BYTES', 204800) or 204800))
 
 
-def read_limited_stream(stream, limit):
-    data = stream.read()
-    truncated = False
-    if len(data) > limit:
-        data = data[:limit]
-        truncated = True
-    text = data.decode(errors='ignore')
-    if truncated:
-        text += '\n[输出已截断，最多保留 %s 字节]' % limit
-    return text
-
-
 def execute_command_record(record, role=DevOpsRole.ROLE_OPERATOR):
     if not claim_pending_work(CommandExecution, record, CommandExecution.STATUS_RUNNING):
         return record
@@ -2461,35 +2456,35 @@ def execute_command_record(record, role=DevOpsRole.ROLE_OPERATOR):
 
     started = time.time()
     attempts = task_retry_count() + 1
-    last_error = ''
+    record.status = CommandExecution.STATUS_FAILED
     for attempt in range(1, attempts + 1):
         client = None
         try:
             client = create_host_ssh_client(record.host, timeout=ssh_connect_timeout())
+            deadline = time.monotonic() + command_timeout()
             stdin, stdout, stderr = client.exec_command(record.command, timeout=command_timeout())
-            output_limit = command_output_max_bytes()
-            record.output = read_limited_stream(stdout, output_limit)
-            record.error = read_limited_stream(stderr, output_limit)
-            record.status = (
-                CommandExecution.STATUS_FAILED
-                if record.error and not record.output
-                else CommandExecution.STATUS_SUCCESS
-            )
-            if record.status == CommandExecution.STATUS_SUCCESS:
-                break
-            last_error = record.error
+            record.exit_code, record.output, record.error = read_result(
+                stdout.channel, command_output_max_bytes(), deadline)
+            if record.exit_code == 0:
+                record.status = CommandExecution.STATUS_SUCCESS
+                record.failure_kind = ''
+            elif record.exit_code is None:
+                record.failure_kind = 'unknown'
+                record.error = 'SSH结果未知，未重试'
+            else:
+                record.failure_kind = 'nonzero_exit'
+                record.error = 'exit=%s %s' % (record.exit_code, record.error)
+            break
         except Exception as exc:
-            record.status = CommandExecution.STATUS_FAILED
-            last_error = describe_ssh_error(exc)
-            record.error = last_error
+            if client is not None:
+                record.failure_kind = 'timeout' if isinstance(exc, TimeoutError) else 'unknown'
+                record.error = 'SSH执行超时，结果未知' if isinstance(exc, TimeoutError) else 'SSH结果未知，未重试'
+                break
+            record.failure_kind = 'connect_timeout' if isinstance(exc, TimeoutError) else 'connection'
+            record.error = 'SSH连接超时' if isinstance(exc, TimeoutError) else 'SSH连接失败'
         finally:
             if client:
                 client.close()
-        if attempt < attempts:
-            record.error = '%s，准备重试 %s/%s' % (last_error, attempt, attempts - 1)
-            record.save(update_fields=['error', 'status'])
-    if record.status == CommandExecution.STATUS_FAILED and attempts > 1 and last_error:
-        record.error = '%s（已尝试 %s 次）' % (last_error, attempts)
     record.duration_ms = int((time.time() - started) * 1000)
     record.finished_at = timezone.now()
     record.save()
@@ -2751,8 +2746,8 @@ def notification_failure(category, attempt_count, summary):
     }
 
 
-def send_notification_channel(channel, event_type, title, content, wecom_link=''):
-    dedup_seconds = getattr(settings, 'NOTIFICATION_DEDUP_SECONDS', 300)
+def send_notification_channel(channel, event_type, title, content, wecom_link='', managed=False):
+    dedup_seconds = 0 if managed else getattr(settings, 'NOTIFICATION_DEDUP_SECONDS', 300)
     if dedup_seconds:
         since = timezone.now() - timezone.timedelta(seconds=dedup_seconds)
         recent = NotificationLog.objects.filter(
@@ -2761,6 +2756,8 @@ def send_notification_channel(channel, event_type, title, content, wecom_link=''
             title=title,
             content=content,
             created_at__gte=since,
+            status=NotificationLog.STATUS_SUCCESS,
+            attempt_count__gt=0,
         ).exists()
         if recent:
             return NotificationLog.objects.create(
@@ -2788,6 +2785,8 @@ def send_notification_channel(channel, event_type, title, content, wecom_link=''
 
     payload = notification_payload(channel, event_type, title, content, wecom_link=wecom_link)
     attempts = max(1, int(getattr(settings, 'NOTIFICATION_RETRY_COUNT', 0) or 0) + 1)
+    if managed:
+        attempts = 1
     timeout = max(1, int(getattr(settings, 'NOTIFICATION_TIMEOUT_SECONDS', 5) or 5))
     status = NotificationLog.STATUS_FAILED
     failure_category = 'request_error'
@@ -2796,7 +2795,10 @@ def send_notification_channel(channel, event_type, title, content, wecom_link=''
         try:
             response = requests.post(url, json=payload, timeout=timeout)
             response_message = 'HTTP %s' % response.status_code
-            status = NotificationLog.STATUS_SUCCESS if response.status_code < 400 else NotificationLog.STATUS_FAILED
+            status = NotificationLog.STATUS_SUCCESS if 200 <= response.status_code < 300 else NotificationLog.STATUS_FAILED
+            if channel.channel_type in ('wecom', 'dingtalk') and getattr(response, 'text', ''):
+                if isinstance(response.text, str) and json.loads(response.text).get('errcode') not in (0, '0'):
+                    status = NotificationLog.STATUS_FAILED
             failure_category = '' if status == NotificationLog.STATUS_SUCCESS else 'http_error'
         except Exception as exc:
             exception_name = exc.__class__.__name__.lower()
@@ -2867,7 +2869,13 @@ def send_notifications(event_type, title, content, template_values=None, escalat
                 channels.append(rule.channel)
     logs = []
     for channel in channels:
-        logs.append(send_notification_channel(channel, event_type, title, content, wecom_link=wecom_link))
+        if event_type == 'alert' and isinstance(escalation_alert, AlertEvent) and escalation_alert.pk:
+            from monitor.outbox import deliver, enqueue
+            result = deliver(enqueue(escalation_alert, 'devops', channel.pk))
+            if result and result.get('log'):
+                logs.append(result['log'])
+        else:
+            logs.append(send_notification_channel(channel, event_type, title, content, wecom_link=wecom_link))
     return logs
 
 
@@ -4020,7 +4028,7 @@ def execute_deployment_release(release, role=DevOpsRole.ROLE_OPERATOR):
     if release.status == DeploymentRelease.STATUS_PENDING and not ci_quality_gate_allows_release(release):
         return release
     claimed = claim_pending_work(DeploymentRelease, release, DeploymentRelease.STATUS_RUNNING)
-    if not claimed and not claim_running_deployment_if_empty(release, DeploymentResult.ACTION_DEPLOY):
+    if not claimed:
         return release
 
     decision, policy = evaluate_command_policy(release.deploy_script, role)
@@ -4109,7 +4117,7 @@ def execute_deployment_release(release, role=DevOpsRole.ROLE_OPERATOR):
 
 def execute_deployment_rollback(release, role=DevOpsRole.ROLE_OPERATOR):
     claimed = claim_deployment_rollback(release)
-    if not claimed and not claim_running_deployment_if_empty(release, DeploymentResult.ACTION_ROLLBACK):
+    if not claimed:
         return release
 
     if not release.rollback_script.strip():
@@ -4153,6 +4161,8 @@ def execute_deployment_rollback(release, role=DevOpsRole.ROLE_OPERATOR):
         else:
             failed_count += 1
     release.status = DeploymentRelease.STATUS_ROLLED_BACK if success_count else DeploymentRelease.STATUS_FAILED
+    if success_count and failed_count:
+        release.status = DeploymentRelease.STATUS_PARTIAL
     release.summary = '回滚成功 %s 台，失败 %s 台' % (success_count, failed_count)
     release.finished_at = timezone.now()
     release.save()

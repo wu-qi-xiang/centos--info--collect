@@ -217,7 +217,8 @@ class LocalCollectorTests(TestCase):
 
 	@mock.patch.dict('linux.collectors.os.environ', {}, clear=True)
 	@mock.patch('linux.collectors.urllib.request.urlopen')
-	def test_public_ip_lookup_tries_multiple_services(self, urlopen):
+	@mock.patch('linux.collectors.subprocess.getoutput', return_value='')
+	def test_public_ip_lookup_tries_multiple_services(self, getoutput, urlopen):
 		first_response = Exception('network down')
 		second_response = mock.Mock()
 		second_response.read.return_value = b'198.51.100.9\n'

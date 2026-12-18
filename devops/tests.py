@@ -3946,6 +3946,12 @@ class DevOpsViewTests(TestCase):
 
     @mock.patch('devops.services.execute_command_record')
     def test_worker_once_processes_persisted_job(self, execute):
+        def finish(command, role):
+            command.status = CommandExecution.STATUS_SUCCESS
+            command.save(update_fields=['status'])
+            return command
+
+        execute.side_effect = finish
         record = CommandExecution.objects.create(
             host=self.host,
             command='uptime',
@@ -3960,6 +3966,8 @@ class DevOpsViewTests(TestCase):
         call_command('devops_worker', '--once', stdout=StringIO())
 
         execute.assert_called_once_with(record, DevOpsRole.ROLE_OPERATOR)
+        record.refresh_from_db()
+        self.assertEqual(record.status, CommandExecution.STATUS_SUCCESS)
         job.refresh_from_db()
         self.assertEqual(job.status, BackgroundJob.STATUS_SUCCESS)
         self.assertEqual(job.attempts, 1)
@@ -4107,7 +4115,8 @@ class DevOpsViewTests(TestCase):
 
         class FakeClient(object):
             def exec_command(self, command, timeout=60):
-                return None, FakeStream(b'ok'), FakeStream(b'')
+                from RemoteLinux.test_command_result import stream
+                return None, stream(), FakeStream(b'')
 
             def close(self):
                 pass
@@ -4138,7 +4147,8 @@ class DevOpsViewTests(TestCase):
 
         class FakeClient(object):
             def exec_command(self, command, timeout=60):
-                return None, FakeStream(b'abcdef'), FakeStream(b'')
+                from RemoteLinux.test_command_result import stream
+                return None, stream(b'abcdef'), FakeStream(b'')
 
             def close(self):
                 pass
@@ -5293,6 +5303,10 @@ class DevOpsViewTests(TestCase):
         normal.save()
         NotificationLog.objects.all().delete()
         with mock.patch('devops.services.requests.post', return_value=response) as post:
+            notify_alert(alert)
+            post.assert_not_called()
+            alert = AlertEvent.objects.create(host=self.host, level=AlertEvent.LEVEL_CRITICAL,
+                                              metric='disk', message='another critical event')
             logs = notify_alert(alert)
         self.assertEqual(post.call_count, 1)
         self.assertEqual(logs[0].channel_id, escalation.id)
@@ -7156,7 +7170,8 @@ class RunbookTemplateTests(TestCase):
             self.assertEqual(approval.status, ApprovalRequest.STATUS_APPROVED)
             ssh_client.assert_not_called()
             client = mock.Mock()
-            client.exec_command.return_value = (None, mock.Mock(read=lambda: b'ok'), mock.Mock(read=lambda: b''))
+            from RemoteLinux.test_command_result import stream
+            client.exec_command.return_value = (None, stream(), mock.Mock())
             ssh_client.return_value = client
             process_next_background_job()
         command.refresh_from_db()
