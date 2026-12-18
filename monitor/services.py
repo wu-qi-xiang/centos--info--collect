@@ -1320,8 +1320,8 @@ def push_alertmanager_firing_alerts(alertmanager, payload, dedupe=False):
                 continue
             host = _alertmanager_matching_host(alert)
             metric = _safe_text(alert['metric'], 50) or 'alertmanager'
-            mute = (alert['status'] == 'suppressed' or is_alert_silenced(host, metric, now)
-                    or _alertmanager_is_silenced_for_maintenance(host, now))
+            maintenance = _alertmanager_is_silenced_for_maintenance(host, now)
+            mute = maintenance or alert['status'] == 'suppressed' or is_alert_silenced(host, metric, now)
             legacy = bool(event and event.remark.startswith('Alertmanager：') and not
                           AlertDelivery.objects.filter(event=event, route='external').exists())
             if event:
@@ -1335,7 +1335,7 @@ def push_alertmanager_firing_alerts(alertmanager, payload, dedupe=False):
             event.level = severity if severity in ('critical', 'info') else 'warning'
             event.save()
             if mute and event.status != 'silenced':
-                update_alert_status(event, 'silenced', 'system', 'Alertmanager 自动静默')
+                update_alert_status(event, 'silenced', 'system', '命中维护窗口' if maintenance else 'Alertmanager 自动静默')
             elif not mute and event.status == 'silenced' and event.remark in ('Alertmanager 自动静默', '命中维护窗口'):
                 update_alert_status(event, 'open', 'system', '静默结束')
             if event.status == 'silenced':

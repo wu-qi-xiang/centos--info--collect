@@ -50,7 +50,12 @@ def transport(row):
         return {'ok': bool(config.monitor_email and crontab.EMAIL_HOST_USER and crontab.send_mail(
             'LINUX服务器告警信息', event.message, crontab.EMAIL_HOST_USER, [config.monitor_email], fail_silently=False))}
     if row.route == 'devops':
-        channel = ops.NotificationChannel.objects.get(pk=row.channel_id, enabled=True, notify_alert=True)
+        channel = ops.NotificationChannel.objects.get(pk=row.channel_id, enabled=True)
+        if not channel.notify_alert:
+            rule = ops.AlertNotificationEscalation.objects.filter(enabled=True).first()
+            if (not rule or rule.channel_id != channel.pk or
+                    ops.alert_level_rank(event.level) < ops.alert_level_rank(rule.minimum_level)):
+                return {'ok': False}
         title, content = ops._alert_notification_message(event)
         log = ops.send_notification_channel(channel, 'alert', title, content, managed=True)
         return {'ok': log.status == 'success', 'log': log}
