@@ -2746,8 +2746,8 @@ def notification_failure(category, attempt_count, summary):
     }
 
 
-def send_notification_channel(channel, event_type, title, content, wecom_link=''):
-    dedup_seconds = getattr(settings, 'NOTIFICATION_DEDUP_SECONDS', 300)
+def send_notification_channel(channel, event_type, title, content, wecom_link='', managed=False):
+    dedup_seconds = 0 if managed else getattr(settings, 'NOTIFICATION_DEDUP_SECONDS', 300)
     if dedup_seconds:
         since = timezone.now() - timezone.timedelta(seconds=dedup_seconds)
         recent = NotificationLog.objects.filter(
@@ -2756,6 +2756,8 @@ def send_notification_channel(channel, event_type, title, content, wecom_link=''
             title=title,
             content=content,
             created_at__gte=since,
+            status=NotificationLog.STATUS_SUCCESS,
+            attempt_count__gt=0,
         ).exists()
         if recent:
             return NotificationLog.objects.create(
@@ -2783,6 +2785,8 @@ def send_notification_channel(channel, event_type, title, content, wecom_link=''
 
     payload = notification_payload(channel, event_type, title, content, wecom_link=wecom_link)
     attempts = max(1, int(getattr(settings, 'NOTIFICATION_RETRY_COUNT', 0) or 0) + 1)
+    if managed:
+        attempts = 1
     timeout = max(1, int(getattr(settings, 'NOTIFICATION_TIMEOUT_SECONDS', 5) or 5))
     status = NotificationLog.STATUS_FAILED
     failure_category = 'request_error'
@@ -2791,7 +2795,10 @@ def send_notification_channel(channel, event_type, title, content, wecom_link=''
         try:
             response = requests.post(url, json=payload, timeout=timeout)
             response_message = 'HTTP %s' % response.status_code
-            status = NotificationLog.STATUS_SUCCESS if response.status_code < 400 else NotificationLog.STATUS_FAILED
+            status = NotificationLog.STATUS_SUCCESS if 200 <= response.status_code < 300 else NotificationLog.STATUS_FAILED
+            if channel.channel_type in ('wecom', 'dingtalk') and getattr(response, 'text', ''):
+                if isinstance(response.text, str) and json.loads(response.text).get('errcode') not in (0, '0'):
+                    status = NotificationLog.STATUS_FAILED
             failure_category = '' if status == NotificationLog.STATUS_SUCCESS else 'http_error'
         except Exception as exc:
             exception_name = exc.__class__.__name__.lower()
@@ -2862,7 +2869,13 @@ def send_notifications(event_type, title, content, template_values=None, escalat
                 channels.append(rule.channel)
     logs = []
     for channel in channels:
-        logs.append(send_notification_channel(channel, event_type, title, content, wecom_link=wecom_link))
+        if event_type == 'alert' and isinstance(escalation_alert, AlertEvent) and escalation_alert.pk:
+            from monitor.outbox import deliver, enqueue
+            result = deliver(enqueue(escalation_alert, 'devops', channel.pk))
+            if result and result.get('log'):
+                logs.append(result['log'])
+        else:
+            logs.append(send_notification_channel(channel, event_type, title, content, wecom_link=wecom_link))
     return logs
 
 

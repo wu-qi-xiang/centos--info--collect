@@ -59,7 +59,10 @@ def send_threshold_alert(host, metric, value, threshold, monitor_email, subject)
     )
     alert, created = create_alert(host, metric, message)
     if EMAIL_HOST_USER and monitor_email and alert.status != AlertEvent.STATUS_SILENCED and created:
-        send_mail(subject, message, EMAIL_HOST_USER, [monitor_email], fail_silently=False, )
+        from .outbox import deliver, enqueue
+        config = Monitor.objects.filter(monitor_email=monitor_email).first()
+        if config:
+            deliver(enqueue(alert, 'email', config.pk))
 
 
 def record_collection_failure(host, exc):
@@ -131,6 +134,8 @@ def monitor_send_email():
 
 
 def poll_alertmanager_notifications():
+    from .outbox import retry_due
+    retry_due()
     result = poll_alertmanager_firing_alerts()
     print(
         "Alertmanager轮询完成：对接%s个，收到%s条，firing%s条，尝试%s条，推送%s条，重复跳过%s条，错误%s个" % (

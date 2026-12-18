@@ -1714,7 +1714,14 @@ def send_alert_event_notifications(alert, status=None, timeout=PROMETHEUS_TIMEOU
                 result = {'ok': False, 'message': 'Webhook 地址为空或解密失败'}
             else:
                 title, content = _format_alert_notification_message(config, alert, status)
-                result = send_alert_notification(config, title, content, timeout=timeout)
+                if isinstance(alert, AlertEvent) and alert.pk:
+                    from .outbox import deliver, enqueue
+                    row = enqueue(alert, 'monitor', config.pk, status or alert.status)
+                    result = deliver(row, lambda: send_alert_notification(config, title, content, timeout=timeout))
+                    if result is None:
+                        continue
+                else:
+                    result = send_alert_notification(config, title, content, timeout=timeout)
         except Exception:
             result = {'ok': False, 'message': '通知发送失败，请检查通知配置和网络'}
         results.append({
