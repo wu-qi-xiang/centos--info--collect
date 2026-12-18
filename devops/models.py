@@ -620,6 +620,8 @@ class CommandExecution(models.Model):
 
     host = models.ForeignKey(NewLinux, on_delete=models.CASCADE)
     runbook_template = models.ForeignKey(RunbookTemplate, null=True, blank=True, on_delete=models.PROTECT, related_name='command_executions')
+    exit_code = models.BigIntegerField(null=True, blank=True)
+    failure_kind = models.CharField(max_length=24, blank=True, default='')
     command = models.TextField()
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default=STATUS_PENDING)
     output = models.TextField(blank=True)

@@ -4107,7 +4107,8 @@ class DevOpsViewTests(TestCase):
 
         class FakeClient(object):
             def exec_command(self, command, timeout=60):
-                return None, FakeStream(b'ok'), FakeStream(b'')
+                from RemoteLinux.test_command_result import stream
+                return None, stream(), FakeStream(b'')
 
             def close(self):
                 pass
@@ -4138,7 +4139,8 @@ class DevOpsViewTests(TestCase):
 
         class FakeClient(object):
             def exec_command(self, command, timeout=60):
-                return None, FakeStream(b'abcdef'), FakeStream(b'')
+                from RemoteLinux.test_command_result import stream
+                return None, stream(b'abcdef'), FakeStream(b'')
 
             def close(self):
                 pass
@@ -7156,7 +7158,8 @@ class RunbookTemplateTests(TestCase):
             self.assertEqual(approval.status, ApprovalRequest.STATUS_APPROVED)
             ssh_client.assert_not_called()
             client = mock.Mock()
-            client.exec_command.return_value = (None, mock.Mock(read=lambda: b'ok'), mock.Mock(read=lambda: b''))
+            from RemoteLinux.test_command_result import stream
+            client.exec_command.return_value = (None, stream(), mock.Mock())
             ssh_client.return_value = client
             process_next_background_job()
         command.refresh_from_db()
