@@ -1152,13 +1152,13 @@ def _alertmanager_status(payload, alert):
     if isinstance(alert, dict):
         raw_status = alert.get('status')
         if isinstance(raw_status, dict):
-            status = (raw_status.get('state') or '').strip().lower()
+            status = _safe_text(raw_status.get('state')).lower()
         elif isinstance(raw_status, str):
             status = raw_status.strip().lower()
     if not status and isinstance(payload, dict):
         raw_status = payload.get('status')
         if isinstance(raw_status, dict):
-            status = (raw_status.get('state') or '').strip().lower()
+            status = _safe_text(raw_status.get('state')).lower()
         elif isinstance(raw_status, str):
             status = raw_status.strip().lower()
     if status == 'active':
@@ -1290,105 +1290,102 @@ def _silence_alertmanager_event(event, now=None):
 
 def push_alertmanager_firing_alerts(alertmanager, payload, dedupe=False):
     alerts = _alertmanager_alerts_from_payload(payload)
-    firing_alerts = [alert for alert in alerts if alert.get('status') == 'firing']
-    pushable_alerts = sorted(firing_alerts, key=_alertmanager_alert_sort_key, reverse=True)
-    if dedupe and ALERTMANAGER_POLL_MAX_ALERTS > 0:
-        pushable_alerts = pushable_alerts[:ALERTMANAGER_POLL_MAX_ALERTS]
-    configs = AlertNotificationConfig.objects.filter(
-        alertmanager=alertmanager,
-        provider=AlertNotificationConfig.PROVIDER_WECOM,
-        enabled=True,
-        webhook_url__gt='',
-    )
-    config_count = configs.count()
-    if config_count == 0:
-        return {
-            'received': len(alerts),
-            'firing': len(firing_alerts),
-            'attempted': 0,
-            'matched_notifications': 0,
-            'pushed': 0,
-            'skipped': 0,
-            'silenced': 0,
-            'results': [],
-        }
-    results = []
-    skipped = 0
-    silenced = 0
+    from django.db import transaction
+    from devops.services import update_alert_status, is_alert_silenced
+    from .outbox import enqueue, deliver, AlertDelivery
+    configs = {c.pk: c for c in AlertNotificationConfig.objects.filter(
+        alertmanager=alertmanager, enabled=True, webhook_url__gt='', provider__in=['wecom', 'feishu'])}
+    results, current = [], {}
+    skipped = silenced = attempted = resolved = 0
     now = timezone.now()
-    active_statuses = [
-        AlertEvent.STATUS_OPEN,
-        AlertEvent.STATUS_PROCESSING,
-        AlertEvent.STATUS_SILENCED,
-    ]
-    for alert in pushable_alerts:
-        event = None
-        fingerprint = ''
-        host = _alertmanager_matching_host(alert)
-        maintenance_silenced = _alertmanager_is_silenced_for_maintenance(host, now=now)
-        if dedupe:
-            fingerprint = _alertmanager_fingerprint(alertmanager, alert)
-            event = AlertEvent.objects.filter(
-                fingerprint=fingerprint,
-                status__in=active_statuses,
-            ).first()
+    unique = {}
+    for alert in alerts:
+        if alert['status'] not in ('resolved', 'firing', 'suppressed'):
+            continue
+        key = _alertmanager_fingerprint(alertmanager, alert)
+        if key in unique:
+            skipped += 1
+            if unique[key]['status'] == 'resolved':
+                continue
+        unique[key] = alert
+    with transaction.atomic():
+        AlertmanagerConfig.objects.select_for_update().get(pk=alertmanager.pk)
+        for key, alert in unique.items():
+            event = AlertEvent.objects.select_for_update().filter(
+                fingerprint=key, status__in=['open', 'processing', 'silenced']).first()
+            if alert['status'] == 'resolved':
+                if event:
+                    update_alert_status(event, 'resolved', 'system', 'Alertmanager 恢复')
+                    resolved += 1
+                continue
+            host = _alertmanager_matching_host(alert)
+            metric = _safe_text(alert['metric'], 50) or 'alertmanager'
+            mute = (alert['status'] == 'suppressed' or is_alert_silenced(host, metric, now)
+                    or _alertmanager_is_silenced_for_maintenance(host, now))
+            legacy = bool(event and event.remark.startswith('Alertmanager：') and not
+                          AlertDelivery.objects.filter(event=event, route='external').exists())
             if event:
                 event.repeat_count += 1
-                event.last_seen_at = now
-                event.message = alert.get('message') or event.message
-                if maintenance_silenced:
-                    _silence_alertmanager_event(event, now=now)
-                    silenced += 1
-                event.save(update_fields=['repeat_count', 'last_seen_at', 'message', 'updated_at'])
                 skipped += 1
-                continue
-        if maintenance_silenced:
-            if dedupe:
-                AlertEvent.objects.create(
-                    host=host,
-                    level=AlertEvent.LEVEL_WARNING,
-                    metric=alert.get('metric') or 'alertmanager',
-                    message=alert.get('message') or 'Alertmanager firing 告警',
-                    status=AlertEvent.STATUS_SILENCED,
-                    fingerprint=fingerprint,
-                    first_seen_at=now,
-                    last_seen_at=now,
-                    remark='命中维护窗口',
-                )
-            silenced += 1
+            else:
+                event = AlertEvent(host=host, metric=metric, fingerprint=key, first_seen_at=now)
+            event.last_seen_at = now
+            event.message = _safe_text(alert['message'], 1000) or metric
+            severity = _safe_text(alert['labels'].get('severity')).lower()
+            event.level = severity if severity in ('critical', 'info') else 'warning'
+            event.save()
+            if mute and event.status != 'silenced':
+                update_alert_status(event, 'silenced', 'system', 'Alertmanager 自动静默')
+            elif not mute and event.status == 'silenced' and event.remark in ('Alertmanager 自动静默', '命中维护窗口'):
+                update_alert_status(event, 'open', 'system', '静默结束')
+            if event.status == 'silenced':
+                silenced += 1
+            elif event.status == 'open':
+                current[event.pk] = alert
+                for cid in configs:
+                    row = enqueue(event, 'external', cid)
+                    if legacy and configs[cid].provider == 'wecom':
+                        AlertDelivery.objects.filter(pk=row.pk, attempts=0).update(state='legacy')
+
+    groups = {}
+    rows = AlertDelivery.objects.select_related('event').filter(
+        route='external', channel_id__in=configs.keys(), event__status='open',
+        event__fingerprint__startswith='alertmanager:%s:' % alertmanager.pk,
+        state__in=['pending', 'sending'], due__lte=timezone.now()).order_by('created', 'id')
+    for row in rows:
+        groups.setdefault(row.event_id, []).append(row)
+
+    def priority(group):
+        first = group[0]
+        bonus = {'critical': 600, 'warning': 300}.get(first.event.level, 0)
+        return first.created.timestamp() - bonus
+
+    backlog = 0
+    for group in sorted(groups.values(), key=priority):
+        if 0 < ALERTMANAGER_POLL_MAX_ALERTS <= attempted:
+            backlog += 1
             continue
-        alert_result_start = len(results)
-        for config in configs:
-            title, content = _alertmanager_notification_content(alertmanager, config, alert)
-            result = send_alert_notification(config, title, content)
-            result_item = {
-                'notification_id': config.id,
-                'ok': bool(result.get('ok')),
-                'message': result.get('message') or '',
-            }
-            if event:
-                result_item['alert_event_id'] = event.id
-            results.append(result_item)
-        if dedupe and any(item.get('ok') for item in results[alert_result_start:]):
-            event = AlertEvent.objects.create(
-                host=host,
-                level=AlertEvent.LEVEL_WARNING,
-                metric=alert.get('metric') or 'alertmanager',
-                message=alert.get('message') or 'Alertmanager firing 告警',
-                status=AlertEvent.STATUS_OPEN,
-                fingerprint=fingerprint,
-                first_seen_at=now,
-                last_seen_at=now,
-                remark='Alertmanager：%s' % alertmanager.name,
-            )
-            for item in results[alert_result_start:]:
-                item['alert_event_id'] = event.id
+        before = len(results)
+        for row in group:
+            config = configs[row.channel_id]
+            alert = current.get(row.event_id)
+            if alert:
+                title, content = _alertmanager_notification_content(alertmanager, config, alert)
+                result = deliver(row, lambda: send_alert_notification(config, title, content))
+            else:
+                result = deliver(row)
+            if result is not None:
+                results.append(dict(notification_id=config.pk, alert_event_id=row.event_id,
+                                    ok=bool(result.get('ok')), message=result.get('message', '')))
+        attempted += int(len(results) > before)
     return {
         'received': len(alerts),
-        'firing': len(firing_alerts),
-        'attempted': len(pushable_alerts),
-        'matched_notifications': config_count,
-        'pushed': len(results),
+        'firing': sum(a['status'] == 'firing' for a in alerts),
+        'attempted': attempted,
+        'resolved': resolved,
+        'backlog': backlog,
+        'matched_notifications': len(configs),
+        'pushed': sum(r['ok'] for r in results),
         'skipped': skipped,
         'silenced': silenced,
         'results': results,
@@ -1410,6 +1407,8 @@ def poll_alertmanager_firing_alerts():
         summary['attempted'] += push_result.get('attempted', 0)
         summary['pushed'] += push_result.get('pushed', 0)
         summary['skipped'] += push_result.get('skipped', 0)
+        for key in ('resolved', 'silenced', 'backlog'):
+            summary[key] = summary.get(key, 0) + push_result[key]
     return summary
 
 
@@ -1459,7 +1458,7 @@ def _alert_notification_provider_label(provider):
 
 
 def _alert_notification_response_result(provider, status_code, response_text, success_message):
-    if status_code and status_code >= 400:
+    if not status_code or not 200 <= status_code < 300:
         return {'ok': False, 'message': '通知发送失败，请检查通知配置和网络'}
     body = _json_object(response_text)
     if body:
