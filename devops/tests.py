@@ -4089,6 +4089,41 @@ class DevOpsViewTests(TestCase):
         self.assertContains(response, 'SSH连接超时')
         self.assertContains(response, '命令超时')
 
+    def test_batch_task_center_filters_status_and_renders_progress_entry(self):
+        running = BatchTask.objects.create(
+            name='running task', command='uptime', status=BatchTask.STATUS_RUNNING,
+            created_by=self.user.user,
+        )
+        running.hosts.add(self.host)
+        BatchTaskResult.objects.create(
+            task=running, host=self.host, status=CommandExecution.STATUS_SUCCESS,
+        )
+        BatchTask.objects.create(
+            name='pending task', command='hostname', status=BatchTask.STATUS_PENDING,
+            created_by=self.user.user,
+        ).hosts.add(self.host)
+
+        response = self.client.get(reverse('devops:batch_tasks'), {'status': BatchTask.STATUS_RUNNING})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'running task')
+        self.assertContains(response, '1/1 台主机')
+        self.assertContains(response, '100%')
+        self.assertContains(response, '逐主机结果')
+        self.assertNotContains(response, 'pending task')
+
+    def test_batch_task_center_invalid_status_shows_all_tasks(self):
+        task = BatchTask.objects.create(
+            name='invalid filter task', command='uptime', status=BatchTask.STATUS_PENDING,
+            created_by=self.user.user,
+        )
+        task.hosts.add(self.host)
+
+        response = self.client.get(reverse('devops:batch_tasks'), {'status': 'not-a-status'})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'invalid filter task')
+
     def test_vue_task_center_links_to_scoped_task_detail(self):
         task = BatchTask.objects.create(
             name='vue detail task',

@@ -16,18 +16,18 @@
             <button class="btn btn-danger" type="submit">执行批量任务</button>
         </form>
     </div></div>
-    <div class="card ops-legacy-card ops-legacy-records"><div class="card-header">任务记录</div><div class="card-body table-responsive ops-legacy-table-wrap">
+    <div class="card ops-legacy-card ops-legacy-records"><div class="card-header d-flex justify-content-between align-items-center"><span>任务记录</span><form method="get" class="d-flex gap-2 align-items-center"><label class="mb-0 text-muted" for="task-status">状态</label><select id="task-status" name="status" class="form-select form-select-sm" onchange="this.form.submit()"><option value="">全部</option>{% for value,label in status_choices %}<option value="{{ value }}"{% if status_filter == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select><noscript><button class="btn btn-sm btn-outline-secondary" type="submit">筛选</button></noscript></form></div><div class="card-body table-responsive ops-legacy-table-wrap">
         <table class="table">
-            <tr><th>时间</th><th>名称</th><th>状态</th><th>主机数</th><th>摘要</th><th>命令</th><th>操作</th></tr>
+            <tr><th>时间</th><th>名称</th><th>状态</th><th>进度</th><th>摘要</th><th>命令</th><th>操作</th></tr>
             {% for task in tasks %}
             <tr>
                 <td>{{ task.created_at|date:"Y-m-d H:i:s" }}</td>
                 <td>{{ task.name }}</td>
                 <td>{{ task.get_status_display }}</td>
-                <td>{{ task.hosts.count }}</td>
+                <td><span>{{ task.host_completed }}/{{ task.host_total }} 台主机</span><div class="progress mt-1" style="height: 6px; min-width: 90px;" aria-label="任务进度 {{ task.progress_percent }}%"><div class="progress-bar" role="progressbar" style="width: {{ task.progress_percent }}%;" aria-valuenow="{{ task.progress_percent }}" aria-valuemin="0" aria-valuemax="100"></div></div><small class="text-muted">{{ task.progress_percent }}%</small></td>
                 <td>{{ task.summary }}</td>
                 <td><code>{{ task.command|truncatechars:60 }}</code></td>
-                <td><a class="btn btn-sm btn-outline-primary" href="{% url 'devops:batch_task_detail' task.id %}">详情</a></td>
+                <td><a class="btn btn-sm btn-outline-primary" href="{% url 'devops:batch_task_detail' task.id %}">逐主机结果</a></td>
             </tr>
             {% empty %}<tr><td colspan="7" class="text-muted">暂无任务</td></tr>{% endfor %}
         </table>
