@@ -797,7 +797,7 @@
                             <div class="vue-command-list" v-if="tasks.length">
                                 <div class="vue-command-row" v-for="task in tasks" :key="task.id">
                                     <div class="vue-row-main"><div class="vue-row-title"># [[ task.id ]] · [[ task.name ]]</div><div class="vue-row-meta"><span>[[ task.host_count ]] 台主机</span><span>[[ task.created_at || '-' ]]</span></div><code>[[ shortText(task.command, 70) ]]</code><div class="vue-row-note">[[ task.summary || '等待执行结果回写' ]]</div></div>
-                                    <a class="btn btn-sm btn-outline-primary vue-row-action" :href="`/devops/tasks/${task.id}/`">查看详情</a>
+                                    <a class="btn btn-sm btn-outline-primary vue-row-action" :href="'/devops/tasks/' + task.id + '/'">查看详情</a>
                                     <span class="vue-status" :class="statusClass(task.status)"><i :class="statusIcon(task.status)"></i>[[ task.status_label ]]</span>
                                 </div>
                             </div>

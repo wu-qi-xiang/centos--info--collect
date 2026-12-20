@@ -4101,7 +4101,13 @@ class DevOpsViewTests(TestCase):
         response = self.client.get(reverse('devops:vue_app'))
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, ':href="`/devops/tasks/${task.id}/`"')
+        self.assertContains(response, 'devops-vue.js')
+        with open('static/js/devops-vue.js', encoding='utf-8') as handle:
+            self.assertIn(''' :href="'/devops/tasks/' + task.id + '/'"''', handle.read())
+
+        detail_url = reverse('devops:batch_task_detail', args=[task.id])
+        self.assertEqual(detail_url, f'/devops/tasks/{task.id}/')
+        self.assertEqual(self.client.get(detail_url).status_code, 200)
 
     @mock.patch('devops.services.create_host_ssh_client', side_effect=socket.timeout('timed out'))
     def test_execute_command_record_classifies_ssh_error(self, create_host_ssh_client):
