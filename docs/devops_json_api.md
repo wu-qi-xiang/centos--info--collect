@@ -27,6 +27,10 @@
   - `counts.hosts/groups/open_alerts/pending_approvals` 均按当前用户可见主机范围统计；不返回不可见主机的告警或审批数量。
 - `GET /devops/api/hosts/`
   - 当前用户可见主机列表，不返回密码或私钥。
+- `GET /devops/api/search/?q=<keyword>`
+  - 全局只读搜索，返回 `hosts`、`tasks`、`alerts`、`services`、`knowledge` 五个结果分组及 `total`。
+  - 仅搜索当前用户已授权的主机/IP、任务名称、告警安全摘要、服务目录安全字段和知识库文档标题/路径。主机范围、任务/告警/服务模块权限和知识库文档可见性均在服务端过滤；无权限类别返回空结果，不泄露对象是否存在。
+  - 结果不返回命令正文、告警敏感内容、知识库正文、仓库 URL、Token、主机凭据或私钥。空查询返回空分组，单类最多返回 8 项，关键词最多 100 字符。
 - `GET /devops/api/prometheus-rules/<cluster_id>/`
   - 返回所选已配置 Kubernetes 集群中全部命名空间的 PrometheusRule 安全摘要，需 session 登录和 K8s 集群模块只读权限。
   - `results[]` 仅包含 `namespace`、`name`、`resource_version`、`created_at`；不返回完整 YAML、kubeconfig、集群凭据、任意 GVK/API 路径或 Kubernetes 原始错误。

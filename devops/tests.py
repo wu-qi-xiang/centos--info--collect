@@ -69,6 +69,7 @@ from .models import (
     ComplianceResult,
     ChatOpsIdentity,
 )
+from aiops.models import KnowledgeDocument, KnowledgeRepository
 from .services import active_maintenance_windows_for_host, active_maintenance_windows_for_release, cleanup_audit_logs, cleanup_metric_samples, deployment_risk_preview, enqueue_background_job, evaluate_worker_alert_thresholds, forecast_host_capacity, latest_metric_map, notify_alert, record_alert, record_metric_sample, run_background_job, send_notification_channel, validate_remote_path, scan_compliance_baseline, create_project_onboarding, claim_next_background_job, process_next_background_job, background_job_spec, fail_timed_out_background_jobs, require_deployment_maintenance_approval, summarize_background_jobs, mark_background_failure
 from .services import cleanup_service_slo_evaluations, execute_batch_task, execute_command_record, execute_deployment_release, execute_deployment_rollback, execute_file_distribution, evaluate_enabled_service_slos, evaluate_service_slo, require_deployment_slo_approval
 from .services import COMMAND_ALLOWED, COMMAND_BLOCKED, evaluate_command_policy, has_role
@@ -2759,7 +2760,7 @@ class DevOpsViewTests(TestCase):
         self.assertContains(response, 'DevOps控制台')
         self.assertContains(response, '加载 DevOps 控制台')
         self.assertContains(response, 'ops-geist-console')
-        self.assertContains(response, '20261221-phase2-workbench-01')
+        self.assertContains(response, '20261221-global-search-01')
 
     def test_vue_static_includes_approval_decision_controls(self):
         with open('static/js/devops-vue.js', 'r') as handle:
@@ -2793,7 +2794,7 @@ class DevOpsViewTests(TestCase):
         self.assertContains(response, 'devops-vue-root')
         self.assertContains(response, 'DevOps 控制台')
         self.assertContains(response, 'devops-vue.js')
-        self.assertContains(response, 'devops-vue.js?v=20261221-phase2-workbench-01')
+        self.assertContains(response, 'devops-vue.js?v=20261221-global-search-01')
 
     def test_legacy_dashboard_still_available(self):
         response = self.client.get(reverse('devops:legacy_dashboard'))
@@ -2847,6 +2848,73 @@ class DevOpsViewTests(TestCase):
         payload = response.json()
         self.assertEqual(payload['results'][0]['name'], 'test-host')
         self.assertNotIn('linux_passwd', payload['results'][0])
+
+    def test_global_search_returns_safe_authorized_results(self):
+        self.set_role(DevOpsRole.ROLE_ADMIN)
+        task = BatchTask.objects.create(name='restart web service', command='secret command must not be searchable')
+        task.hosts.add(self.host)
+        alert = AlertEvent.objects.create(host=self.host, metric='cpu', message='web CPU threshold exceeded')
+        service = ServiceCatalog.objects.create(name='web-platform', owner='ops', description='production web service')
+        service.hosts.add(self.host)
+        repository = KnowledgeRepository.objects.create(name='operations-runbooks', url='https://git.example.test/ops.git')
+        KnowledgeDocument.objects.create(repository=repository, path='runbooks/web.md', title='Web restart guide', content='private document body', revision='rev-1')
+
+        response = self.client.get(reverse('devops:api_global_search'), {'q': 'web'})
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload['total'], 4)
+        self.assertEqual(payload['results']['hosts'], [])
+        self.assertEqual(payload['results']['tasks'][0]['title'], task.name)
+        self.assertEqual(payload['results']['alerts'][0]['title'], alert.message)
+        self.assertEqual(payload['results']['services'][0]['title'], service.name)
+        self.assertEqual(payload['results']['knowledge'][0]['title'], 'Web restart guide')
+        serialized = json.dumps(payload, ensure_ascii=False)
+        self.assertNotIn('secret command', serialized)
+        self.assertNotIn('private document body', serialized)
+        self.assertNotIn('git.example.test', serialized)
+
+    def test_global_search_filters_host_scoped_and_module_restricted_results(self):
+        self.set_role(DevOpsRole.ROLE_VIEWER)
+        allowed_group = HostGroup.objects.create(name='search-allowed')
+        allowed_group.hosts.add(self.host)
+        hidden = NewLinux.objects.create(
+            linux_name='hidden-web', linux_ip='127.0.1.20', linux_hostname='hidden-web',
+            linux_port='22', linux_user='root', linux_passwd='hidden-password', linux_app='',
+        )
+        hidden_task = BatchTask.objects.create(name='hidden web task', command='uptime')
+        hidden_task.hosts.add(hidden)
+        hidden_alert = AlertEvent.objects.create(host=hidden, message='hidden web alert')
+        scope = DevOpsHostScope.objects.create(user=self.user)
+        scope.groups.add(allowed_group)
+
+        response = self.client.get(reverse('devops:api_global_search'), {'q': 'web'})
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload['results']['hosts'], [])
+        self.assertEqual(payload['results']['tasks'], [])
+        self.assertEqual(payload['results']['alerts'], [])
+        serialized = json.dumps(payload, ensure_ascii=False)
+        self.assertNotIn(str(hidden.id), serialized)
+        self.assertNotIn(hidden_task.name, serialized)
+        self.assertNotIn(hidden_alert.message, serialized)
+
+    def test_global_search_requires_login_and_empty_query_is_bounded(self):
+        response = self.client.get(reverse('devops:api_global_search'))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['total'], 0)
+        self.assertEqual(response.json()['results'], {'hosts': [], 'tasks': [], 'alerts': [], 'services': [], 'knowledge': []})
+
+        self.client.session.flush()
+        response = self.client.get(reverse('devops:api_global_search'), {'q': 'web'})
+        self.assertEqual(response.status_code, 401)
+
+    def test_vue_static_includes_global_search_contract(self):
+        with open('static/js/devops-vue.js', 'r') as handle:
+            content = handle.read()
+        for value in ('globalSearch', 'Ctrl K', '/devops/api/search/', 'global-search-error', '正在搜索当前授权范围'):
+            self.assertIn(value, content)
 
     def test_api_dashboard_returns_recent_data(self):
         CommandExecution.objects.create(host=self.host, command='uptime', status=CommandExecution.STATUS_SUCCESS)

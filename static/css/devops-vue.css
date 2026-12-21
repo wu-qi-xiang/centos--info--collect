@@ -4,6 +4,27 @@
     color: var(--ops-text);
 }
 
+.global-search-trigger kbd, .global-search-dialog kbd { margin-left: 4px; padding: 2px 5px; border: 1px solid currentColor; border-radius: 4px; font-size: 10px; opacity: .7; }
+.global-search-backdrop { position: fixed; inset: 0; z-index: 1050; display: flex; justify-content: center; align-items: flex-start; padding: 10vh 16px 24px; background: rgba(15, 23, 42, .42); }
+.global-search-dialog { width: min(680px, 100%); max-height: 78vh; overflow: auto; border: 1px solid var(--ops-geist-line-strong, #d4d4d4); border-radius: 8px; background: #fff; box-shadow: 0 18px 60px rgba(15, 23, 42, .24); }
+.global-search-header { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; padding: 16px 18px 10px; border-bottom: 1px solid #eaeaea; }
+.global-search-header h2 { margin: 0; font-size: 17px; }
+.global-search-header p { margin: 4px 0 0; color: #737373; font-size: 12px; }
+.global-search-input-row { display: flex; align-items: center; gap: 10px; padding: 12px 18px; border-bottom: 1px solid #eaeaea; }
+.global-search-input-row > i { color: #0070f3; }
+.global-search-input-row .form-control { border: 0; box-shadow: none; min-height: 34px; }
+.global-search-state { padding: 30px 18px; text-align: center; color: #737373; font-size: 13px; }
+.global-search-error { color: #b91c1c; }
+.global-search-results { padding: 8px 18px 18px; }
+.global-search-group { margin-top: 10px; }
+.global-search-group h3 { margin: 0 0 5px; color: #737373; font-size: 11px; font-weight: 700; text-transform: uppercase; }
+.global-search-result { display: flex; align-items: center; gap: 10px; padding: 9px 8px; border-radius: 5px; color: #171717; text-decoration: none; }
+.global-search-result:hover, .global-search-result:focus { background: #eef6ff; color: #0070f3; }
+.global-search-result-icon { display: grid; width: 26px; height: 26px; place-items: center; border-radius: 4px; background: #f5f5f5; font-size: 11px; }
+.global-search-result strong, .global-search-result small { display: block; }
+.global-search-result strong { font-size: 13px; }
+.global-search-result small { margin-top: 2px; color: #737373; font-size: 11px; }
+
 body.ops-console .devops-vue-shell:not(.ops-geist-console),
 body.ops-console .devops-vue-shell:not(.ops-geist-console) .vue-user-line { color: var(--ops-console-text); }
 body.ops-console .devops-vue-shell:not(.ops-geist-console) .vue-topbar,

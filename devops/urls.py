@@ -10,6 +10,7 @@ urlpatterns = [
     path('api/bootstrap/', api.bootstrap, name='api_bootstrap'),
     path('api/platform-reliability/', api.platform_reliability, name='api_platform_reliability'),
     path('api/hosts/', api.hosts, name='api_hosts'),
+    path('api/search/', api.global_search, name='api_global_search'),
     path('api/prometheus-rules/<int:cluster_id>/', api.prometheus_rules, name='api_prometheus_rules'),
     path('api/prometheus-rules/<int:cluster_id>/<str:namespace>/<str:name>/', api.prometheus_rule_detail, name='api_prometheus_rule_detail'),
     path('api/prometheus-rules/<int:cluster_id>/<str:namespace>/<str:name>/update/', api.prometheus_rule_update, name='api_prometheus_rule_update'),
