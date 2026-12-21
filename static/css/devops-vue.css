@@ -1044,3 +1044,6 @@ body.ops-console .ops-bright-workbench .vue-tab:hover { background: #edf5ff; col
     .ops-incident-hub-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .ops-incident-hub-grid { grid-template-columns: minmax(0, 1fr); }
 }
+.ops-special-directory-warning { margin-bottom: 1rem; color: #b42318; }
+.ops-work-item-link { color: inherit; text-decoration: none; }
+.ops-work-item-link:hover .vue-row-title { text-decoration: underline; }

@@ -2759,7 +2759,7 @@ class DevOpsViewTests(TestCase):
         self.assertContains(response, 'DevOps控制台')
         self.assertContains(response, '加载 DevOps 控制台')
         self.assertContains(response, 'ops-geist-console')
-        self.assertContains(response, '20260812-incident-command-center-01')
+        self.assertContains(response, '20261221-phase2-workbench-01')
 
     def test_vue_static_includes_approval_decision_controls(self):
         with open('static/js/devops-vue.js', 'r') as handle:
@@ -2793,7 +2793,7 @@ class DevOpsViewTests(TestCase):
         self.assertContains(response, 'devops-vue-root')
         self.assertContains(response, 'DevOps 控制台')
         self.assertContains(response, 'devops-vue.js')
-        self.assertContains(response, 'devops-vue.js?v=20260812-incident-command-center-01')
+        self.assertContains(response, 'devops-vue.js?v=20261221-phase2-workbench-01')
 
     def test_legacy_dashboard_still_available(self):
         response = self.client.get(reverse('devops:legacy_dashboard'))
