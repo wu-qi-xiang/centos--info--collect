@@ -69,7 +69,7 @@ from .models import (
     ComplianceResult,
     ChatOpsIdentity,
 )
-from .services import active_maintenance_windows_for_host, active_maintenance_windows_for_release, cleanup_audit_logs, cleanup_metric_samples, deployment_risk_preview, enqueue_background_job, evaluate_worker_alert_thresholds, forecast_host_capacity, latest_metric_map, notify_alert, record_alert, record_metric_sample, run_background_job, send_notification_channel, validate_remote_path, scan_compliance_baseline, create_project_onboarding, claim_next_background_job, process_next_background_job, background_job_spec, fail_timed_out_background_jobs, require_deployment_maintenance_approval, summarize_background_jobs
+from .services import active_maintenance_windows_for_host, active_maintenance_windows_for_release, cleanup_audit_logs, cleanup_metric_samples, deployment_risk_preview, enqueue_background_job, evaluate_worker_alert_thresholds, forecast_host_capacity, latest_metric_map, notify_alert, record_alert, record_metric_sample, run_background_job, send_notification_channel, validate_remote_path, scan_compliance_baseline, create_project_onboarding, claim_next_background_job, process_next_background_job, background_job_spec, fail_timed_out_background_jobs, require_deployment_maintenance_approval, summarize_background_jobs, mark_background_failure
 from .services import cleanup_service_slo_evaluations, execute_batch_task, execute_command_record, execute_deployment_release, execute_deployment_rollback, execute_file_distribution, evaluate_enabled_service_slos, evaluate_service_slo, require_deployment_slo_approval
 from .services import COMMAND_ALLOWED, COMMAND_BLOCKED, evaluate_command_policy, has_role
 from .services import (
@@ -3047,7 +3047,7 @@ class DevOpsViewTests(TestCase):
         self.assertEqual(response.json()['code'], 'unauthorized')
 
     def test_api_audit_logs_requires_audit_viewer_permission(self):
-        self.set_role(DevOpsRole.ROLE_VIEWER)
+        self.set_role(DevOpsRole.ROLE_OPERATOR)
         DevOpsModulePermission.objects.create(
             user=self.user,
             module=DevOpsModulePermission.MODULE_AUDIT,
@@ -3060,7 +3060,7 @@ class DevOpsViewTests(TestCase):
         self.assertEqual(response.json()['code'], 'forbidden')
 
     def test_api_audit_logs_returns_logs_for_audit_viewer(self):
-        self.set_role(DevOpsRole.ROLE_VIEWER)
+        self.set_role(DevOpsRole.ROLE_OPERATOR)
         DevOpsModulePermission.objects.create(
             user=self.user,
             module=DevOpsModulePermission.MODULE_AUDIT,
@@ -3089,7 +3089,7 @@ class DevOpsViewTests(TestCase):
         self.assertIn('created_at', payload['results'][0])
 
     def test_api_audit_logs_filters_results(self):
-        self.set_role(DevOpsRole.ROLE_VIEWER)
+        self.set_role(DevOpsRole.ROLE_OPERATOR)
         DevOpsModulePermission.objects.create(
             user=self.user,
             module=DevOpsModulePermission.MODULE_AUDIT,
@@ -3706,6 +3706,65 @@ class DevOpsViewTests(TestCase):
         self.assertEqual(task.status, BatchTask.STATUS_BLOCKED)
         self.assertEqual(result.host, self.host)
         self.assertEqual(result.status, CommandExecution.STATUS_BLOCKED)
+
+    def test_task_api_filters_paginates_and_reports_scoped_progress(self):
+        self.set_role(DevOpsRole.ROLE_OPERATOR)
+        group = HostGroup.objects.create(name='task-api-scope')
+        group.hosts.add(self.host)
+        scope = DevOpsHostScope.objects.create(user=self.user)
+        scope.groups.add(group)
+        running = BatchTask.objects.create(
+            name='running task', command='uptime', status=BatchTask.STATUS_RUNNING,
+            created_by=self.user.user,
+        )
+        running.hosts.add(self.host)
+        BatchTaskResult.objects.create(
+            task=running, host=self.host, status=CommandExecution.STATUS_SUCCESS,
+        )
+        BatchTask.objects.create(
+            name='pending task', command='hostname', status=BatchTask.STATUS_PENDING,
+            created_by=self.user.user,
+        ).hosts.add(self.host)
+
+        response = self.client.get(reverse('devops:api_tasks'), {
+            'status': BatchTask.STATUS_RUNNING, 'page': 1, 'limit': 1,
+        })
+
+        self.assertEqual(response.status_code, 200)
+        payload = response.json()
+        self.assertEqual(payload['total'], 1)
+        self.assertEqual(payload['results'][0]['completed_host_count'], 1)
+        self.assertEqual(payload['results'][0]['progress_percent'], 100)
+        self.assertFalse(payload['has_next'])
+
+    def test_batch_task_timeout_marks_unknown_and_ignores_late_worker(self):
+        task = BatchTask.objects.create(
+            name='timeout task', command='uptime', status=BatchTask.STATUS_RUNNING,
+            created_by=self.user.user,
+        )
+        task.hosts.add(self.host)
+        result = BatchTaskResult.objects.create(task=task, host=self.host)
+
+        mark_background_failure(execute_batch_task, (task,), TimeoutError('worker timeout'))
+        task.refresh_from_db()
+        result.refresh_from_db()
+        self.assertEqual(task.status, BatchTask.STATUS_UNKNOWN)
+        self.assertEqual(result.status, CommandExecution.STATUS_UNKNOWN)
+
+    def test_unknown_batch_task_does_not_create_or_dispatch_command(self):
+        task = BatchTask.objects.create(
+            name='already unknown', command='uptime', status=BatchTask.STATUS_UNKNOWN,
+            created_by=self.user.user,
+        )
+        task.hosts.add(self.host)
+        BatchTaskResult.objects.create(
+            task=task, host=self.host, status=CommandExecution.STATUS_UNKNOWN,
+        )
+
+        execute_batch_task(task)
+
+        self.assertFalse(CommandExecution.objects.filter(command='uptime').exists())
+        self.assertEqual(BatchTaskResult.objects.get(task=task).status, CommandExecution.STATUS_UNKNOWN)
 
     def test_group_and_tag_can_be_created(self):
         group_response = self.client.post(reverse('devops:group_create'), {

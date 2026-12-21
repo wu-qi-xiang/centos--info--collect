@@ -609,6 +609,7 @@ class CommandExecution(models.Model):
     STATUS_SUCCESS = 'success'
     STATUS_FAILED = 'failed'
     STATUS_BLOCKED = 'blocked'
+    STATUS_UNKNOWN = 'unknown'
 
     STATUS_CHOICES = (
         (STATUS_PENDING, '等待执行'),
@@ -616,6 +617,7 @@ class CommandExecution(models.Model):
         (STATUS_SUCCESS, '执行成功'),
         (STATUS_FAILED, '执行失败'),
         (STATUS_BLOCKED, '已拦截'),
+        (STATUS_UNKNOWN, '结果未知'),
     )
 
     host = models.ForeignKey(NewLinux, on_delete=models.CASCADE)
@@ -726,6 +728,7 @@ class BatchTask(models.Model):
     STATUS_PARTIAL = 'partial'
     STATUS_FAILED = 'failed'
     STATUS_BLOCKED = 'blocked'
+    STATUS_UNKNOWN = 'unknown'
 
     STATUS_CHOICES = (
         (STATUS_PENDING, '等待执行'),
@@ -734,6 +737,7 @@ class BatchTask(models.Model):
         (STATUS_PARTIAL, '部分成功'),
         (STATUS_FAILED, '全部失败'),
         (STATUS_BLOCKED, '已拦截'),
+        (STATUS_UNKNOWN, '结果未知'),
     )
 
     name = models.CharField(max_length=100)
@@ -1410,9 +1414,17 @@ class FileDistribution(models.Model):
 
 
 class FileDistributionResult(models.Model):
+    STATUS_CHOICES = (
+        (CommandExecution.STATUS_PENDING, '等待执行'),
+        (CommandExecution.STATUS_RUNNING, '执行中'),
+        (CommandExecution.STATUS_SUCCESS, '执行成功'),
+        (CommandExecution.STATUS_FAILED, '执行失败'),
+        (CommandExecution.STATUS_BLOCKED, '已拦截'),
+    )
+
     distribution = models.ForeignKey(FileDistribution, on_delete=models.CASCADE, related_name='results')
     host = models.ForeignKey(NewLinux, on_delete=models.CASCADE)
-    status = models.CharField(max_length=20, choices=CommandExecution.STATUS_CHOICES, default=CommandExecution.STATUS_PENDING)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default=CommandExecution.STATUS_PENDING)
     message = models.TextField(blank=True)
     duration_ms = models.IntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -1567,12 +1579,19 @@ class DeploymentResult(models.Model):
         (ACTION_DEPLOY, '发布'),
         (ACTION_ROLLBACK, '回滚'),
     )
+    STATUS_CHOICES = (
+        (CommandExecution.STATUS_PENDING, '等待执行'),
+        (CommandExecution.STATUS_RUNNING, '执行中'),
+        (CommandExecution.STATUS_SUCCESS, '执行成功'),
+        (CommandExecution.STATUS_FAILED, '执行失败'),
+        (CommandExecution.STATUS_BLOCKED, '已拦截'),
+    )
 
     release = models.ForeignKey(DeploymentRelease, on_delete=models.CASCADE, related_name='results')
     host = models.ForeignKey(NewLinux, on_delete=models.CASCADE)
     action = models.CharField(max_length=20, choices=ACTION_CHOICES, default=ACTION_DEPLOY)
     command_execution = models.ForeignKey(CommandExecution, null=True, blank=True, on_delete=models.SET_NULL)
-    status = models.CharField(max_length=20, choices=CommandExecution.STATUS_CHOICES, default=CommandExecution.STATUS_PENDING)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default=CommandExecution.STATUS_PENDING)
     output = models.TextField(blank=True)
     error = models.TextField(blank=True)
     duration_ms = models.IntegerField(default=0)

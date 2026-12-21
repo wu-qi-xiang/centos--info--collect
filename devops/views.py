@@ -686,22 +686,37 @@ def batch_tasks(request):
             enqueue_background_job(execute_batch_task, task, user_role(request))
             audit(request, '提交批量任务', 'BatchTask', task.id, task.command)
             return redirect('devops:batch_tasks')
-    tasks = BatchTask.objects.filter(hosts__in=hosts).distinct()
+    try:
+        page_number = max(1, int(request.GET.get('page', 1)))
+    except (TypeError, ValueError):
+        page_number = 1
+    tasks = BatchTask.objects.filter(hosts__in=hosts).distinct().order_by('-created_at', '-id')
     if status_filter:
         tasks = tasks.filter(status=status_filter)
-    tasks = list(tasks[:30])
-    for task in tasks:
-        task.host_total = task.hosts.count()
-        task.host_completed = task.results.exclude(
-            status=CommandExecution.STATUS_PENDING,
-        ).count()
+    paginator = Paginator(tasks, 30)
+    page = paginator.get_page(page_number)
+    task_page = list(page.object_list)
+    visible_host_ids = set(hosts.values_list('id', flat=True))
+    task_ids = [task.id for task in task_page]
+    host_counts = dict(BatchTask.objects.filter(id__in=task_ids, hosts__in=hosts).annotate(
+        visible_count=models.Count('hosts', distinct=True),
+    ).values_list('id', 'visible_count'))
+    completed_counts = dict(BatchTaskResult.objects.filter(
+        task_id__in=task_ids, host_id__in=visible_host_ids,
+    ).exclude(status=CommandExecution.STATUS_PENDING).values('task_id').annotate(
+        count=models.Count('host', distinct=True),
+    ).values_list('task_id', 'count'))
+    for task in task_page:
+        task.host_total = host_counts.get(task.id, 0)
+        task.host_completed = completed_counts.get(task.id, 0)
         task.progress_percent = (
             int(task.host_completed * 100 / task.host_total)
             if task.host_total else 0
         )
     return render(request, 'devops/tasks.html', {
         'form': form,
-        'tasks': tasks,
+        'tasks': task_page,
+        'task_page': page,
         'status_filter': status_filter,
         'status_choices': BatchTask.STATUS_CHOICES,
     })

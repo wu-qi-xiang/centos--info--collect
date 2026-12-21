@@ -31,6 +31,7 @@
             </tr>
             {% empty %}<tr><td colspan="7" class="text-muted">暂无任务</td></tr>{% endfor %}
         </table>
+        {% if task_page.has_other_pages %}<nav aria-label="任务分页"><ul class="pagination pagination-sm mb-0"><li class="page-item{% if not task_page.has_previous %} disabled{% endif %}"><a class="page-link" href="?status={{ status_filter }}&page={{ task_page.previous_page_number|default:1 }}">上一页</a></li><li class="page-item disabled"><span class="page-link">第 {{ task_page.number }} / {{ task_page.paginator.num_pages }} 页</span></li><li class="page-item{% if not task_page.has_next %} disabled{% endif %}"><a class="page-link" href="?status={{ status_filter }}&page={{ task_page.next_page_number|default:task_page.paginator.num_pages }}">下一页</a></li></ul></nav>{% endif %}
     </div></div>
 </div>
 {% endblock %}

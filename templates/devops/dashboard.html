@@ -3,24 +3,30 @@
 {% block title %}DevOps平台 - Linux监控系统{% endblock %}
 
 {% block content %}
-<div class="container-fluid px-4">
-    <h1 class="h3 mb-3"><i class="fas fa-tools me-2"></i>DevOps平台</h1>
+<div class="container-fluid px-4 ops-dashboard-page">
+    <div class="ops-page-header ops-hero">
+        <div>
+            <div class="ops-eyebrow">DELIVERY &amp; GOVERNANCE</div>
+            <h1 class="ops-page-title"><i class="fas fa-tools me-2" aria-hidden="true"></i>DevOps 平台</h1>
+            <p class="ops-page-subtitle">集中查看主机、任务、告警与交付活动。</p>
+        </div>
+    </div>
     {% include "devops/_nav.html" %}
 
     <div class="row g-3 mb-4">
-        <div class="col-md-3"><div class="card"><div class="card-body"><div class="text-muted">主机</div><h3>{{ host_count }}</h3></div></div></div>
-        <div class="col-md-3"><div class="card"><div class="card-body"><div class="text-muted">分组</div><h3>{{ group_count }}</h3></div></div></div>
-        <div class="col-md-3"><div class="card"><div class="card-body"><div class="text-muted">未处理告警</div><h3>{{ open_alert_count }}</h3></div></div></div>
-        <div class="col-md-3"><div class="card"><div class="card-body"><div class="text-muted">批量任务</div><h3>{{ task_count }}</h3></div></div></div>
+        <div class="col-md-3"><div class="card ops-metric-card"><div class="card-body"><div class="ops-stat-label">主机</div><h3>{{ host_count }}</h3><span class="ops-metric-caption">可管理资产</span></div></div></div>
+        <div class="col-md-3"><div class="card ops-metric-card"><div class="card-body"><div class="ops-stat-label">分组</div><h3>{{ group_count }}</h3><span class="ops-metric-caption">资产组织</span></div></div></div>
+        <div class="col-md-3"><div class="card ops-metric-card ops-metric-card--warning"><div class="card-body"><div class="ops-stat-label">未处理告警</div><h3>{{ open_alert_count }}</h3><span class="ops-metric-caption">需要关注</span></div></div></div>
+        <div class="col-md-3"><div class="card ops-metric-card"><div class="card-body"><div class="ops-stat-label">批量任务</div><h3>{{ task_count }}</h3><span class="ops-metric-caption">执行记录</span></div></div></div>
     </div>
 
     <div class="row g-3">
         <div class="col-lg-6">
-            <div class="card">
-                <div class="card-header">最近命令</div>
+            <div class="card ops-panel">
+                <div class="card-header"><span>最近命令</span><span class="ops-panel-kicker">ACTIVITY</span></div>
                 <div class="card-body table-responsive">
                     <table class="table table-sm">
-                        <tr><th>主机</th><th>状态</th><th>命令</th></tr>
+                        <thead><tr><th scope="col">主机</th><th scope="col">状态</th><th scope="col">命令</th></tr></thead>
                         {% for item in recent_commands %}
                         <tr><td>{{ item.host.linux_name }}</td><td>{{ item.get_status_display }}</td><td>{% if item.runbook_template_id %}<span class="text-muted">受控运行手册</span>{% else %}<code>{{ item.command|truncatechars:60 }}</code>{% endif %}</td></tr>
                         {% empty %}<tr><td colspan="3" class="text-muted">暂无记录</td></tr>{% endfor %}
@@ -29,11 +35,11 @@
             </div>
         </div>
         <div class="col-lg-6">
-            <div class="card">
-                <div class="card-header">最近告警</div>
+            <div class="card ops-panel">
+                <div class="card-header"><span>最近告警</span><span class="ops-panel-kicker">ATTENTION</span></div>
                 <div class="card-body table-responsive">
                     <table class="table table-sm">
-                        <tr><th>主机</th><th>级别</th><th>状态</th><th>内容</th></tr>
+                        <thead><tr><th scope="col">主机</th><th scope="col">级别</th><th scope="col">状态</th><th scope="col">内容</th></tr></thead>
                         {% for item in recent_alerts %}
                         <tr><td>{{ item.host.linux_name|default:"-" }}</td><td>{{ item.level }}</td><td>{{ item.status }}</td><td>{{ item.message|truncatechars:50 }}</td></tr>
                         {% empty %}<tr><td colspan="4" class="text-muted">暂无告警</td></tr>{% endfor %}

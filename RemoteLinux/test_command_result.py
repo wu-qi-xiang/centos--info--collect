@@ -20,5 +20,7 @@ class ChannelTests(TestCase):
             self.assertEqual(result, (None if code < 0 else code, 'data', 'warn'))
 
     def test_timeout(self):
+        channel = stream().channel
         with self.assertRaises(TimeoutError):
-            read_result(stream().channel, 1, 0)
+            read_result(channel, 1, 0)
+        channel.close.assert_called_once_with()
