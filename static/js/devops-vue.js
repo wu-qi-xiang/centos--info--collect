@@ -849,7 +849,7 @@
                                     <div><span>CPU</span><strong>[[ percent(metricForHost(host.id).cpu) ]]</strong></div>
                                     <div class="vue-progress-line"><span :class="metricTone(metricForHost(host.id).cpu)" :style="{width: metricWidth(metricForHost(host.id).cpu)}"></span></div>
                                 </div>
-                                <a class="btn btn-sm btn-outline-primary vue-card-action" :href="'/list_detail/' + host.id + '/'"><i class="fas fa-arrow-up-right-from-square me-1"></i>详情</a>
+                                <a class="btn btn-sm btn-outline-primary vue-card-action" :href="'/devops/hosts/' + host.id + '/'"><i class="fas fa-arrow-up-right-from-square me-1"></i>详情</a>
                             </div>
                         </div>
                         <div class="vue-empty" v-else>暂无可访问主机</div>

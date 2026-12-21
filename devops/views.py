@@ -494,6 +494,12 @@ def vue_app(request):
 
 
 @session_login_required
+def host_detail(request, host_id):
+    """Render the host detail shell; all host data is loaded from scoped APIs."""
+    return render(request, 'devops/host_detail.html', {'host_id': host_id})
+
+
+@session_login_required
 def group_list(request):
     return render(request, 'devops/groups.html', {
         'groups': HostGroup.objects.all(),
