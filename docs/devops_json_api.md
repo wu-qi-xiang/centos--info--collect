@@ -4,6 +4,19 @@
 
 ## 通用响应
 
+### 运行状态中心
+
+`GET /runtime/status/` additionally returns a `health` object for the platform
+runtime center. It is restricted to an authenticated DevOps administrator and is
+read-only. `scheduler.tasks` and `collection` are derived from persisted
+`ScheduledTaskRun` records; missing records are reported as `absent`/`unavailable`
+and old successful records as `stale`. `notifications` is derived from persisted
+notification channels and delivery logs. `backup` reports whether an S3 backup
+destination is configured, but remains `unavailable` until a persisted backup
+result/evidence contract exists; configuration alone is never reported as
+healthy. The response contains no URLs, paths, credentials, task IDs, host
+addresses, raw errors, notification content, or backup contents.
+
 成功：
 
 ```json

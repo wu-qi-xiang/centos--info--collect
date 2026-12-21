@@ -5,6 +5,7 @@ from io import StringIO
 from pathlib import Path
 
 from django.test import SimpleTestCase, TestCase, override_settings
+from django.utils import timezone
 
 from .checks import (
 	development_security_warning,
@@ -822,7 +823,8 @@ class HealthEndpointTests(TestCase):
 
 		self.assertEqual(response.status_code, 200)
 		summarize_background_jobs.assert_called_once_with()
-		self.assertEqual(response.json(), {
+		payload = response.json()
+		self.assertEqual({key: payload[key] for key in ('ok', 'status', 'database', 'counts', 'worker')}, {
 			'ok': True,
 			'status': 'ready',
 			'database': 'ready',
@@ -834,9 +836,11 @@ class HealthEndpointTests(TestCase):
 			},
 			'worker': worker_summary,
 		})
+		self.assertEqual(payload['health']['worker']['status'], 'error')
+		self.assertEqual(payload['health']['collection']['status'], 'absent')
 		response_body = response.content.decode('utf-8')
 		for forbidden_value in (
-			'192.0.2.10', 'error', 'task_id', 'role', 'target_id', 'input',
+			'192.0.2.10', 'task_id', 'role', 'target_id', 'input',
 		):
 			with self.subTest(forbidden_value=forbidden_value):
 				self.assertNotIn(forbidden_value, response_body)
@@ -854,3 +858,44 @@ class HealthEndpointTests(TestCase):
 
 		self.assertEqual(response.status_code, 503)
 		self.assertEqual(response.json(), {'ok': False, 'status': 'not_ready'})
+
+	def test_runtime_status_includes_real_health_evidence_and_explicit_unavailable_backup(self):
+		user = User.objects.create(
+			user='runtime-health-admin', email='runtime-health@example.com', password='x', confirm_pwd='x',
+		)
+		DevOpsRole.objects.create(user=user, role=DevOpsRole.ROLE_ADMIN)
+		ScheduledTaskRun.objects.create(
+			task_name='monitor', status=ScheduledTaskRun.STATUS_FAILED,
+			last_finished_at=timezone.now(),
+		)
+		self.login(user)
+
+		with mock.patch('devops.services.summarize_background_jobs', return_value={}):
+			response = self.client.get('/runtime/status/')
+
+		self.assertEqual(response.status_code, 200)
+		health = response.json()['health']
+		self.assertEqual(health['collection']['status'], 'error')
+		self.assertEqual(health['scheduler']['status'], 'error')
+		self.assertEqual(health['notifications']['status'], 'unavailable')
+		self.assertEqual(health['backup']['status'], 'unavailable')
+		self.assertIsInstance(health['backup']['configured'], bool)
+		self.assertIn('不能证明备份可恢复', health['backup']['message'])
+
+	def test_runtime_status_marks_old_successful_collection_stale(self):
+		user = User.objects.create(
+			user='runtime-stale-admin', email='runtime-stale@example.com', password='x', confirm_pwd='x',
+		)
+		DevOpsRole.objects.create(user=user, role=DevOpsRole.ROLE_ADMIN)
+		ScheduledTaskRun.objects.create(
+			task_name='monitor', status=ScheduledTaskRun.STATUS_SUCCESS,
+			last_finished_at=timezone.now() - timezone.timedelta(hours=2),
+			next_run_at=timezone.now() - timezone.timedelta(hours=1),
+		)
+		self.login(user)
+
+		with mock.patch('devops.services.summarize_background_jobs', return_value={}):
+			response = self.client.get('/runtime/status/')
+
+		self.assertEqual(response.status_code, 200)
+		self.assertEqual(response.json()['health']['collection']['status'], 'stale')
