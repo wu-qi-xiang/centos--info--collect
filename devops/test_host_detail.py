@@ -9,7 +9,9 @@ from .models import (
 
 class HostDetailApiTests(TestCase):
     def setUp(self):
-        self.user = User.objects.create(user='host-detail-user', email='host-detail@example.com', password='x')
+        self.user = User.objects.create(
+            user='host-detail-user', email='host-detail@example.com', password='x', confirm_pwd='x',
+        )
         self.host = NewLinux.objects.create(
             linux_name='detail-visible', linux_ip='192.0.2.10', linux_hostname='detail-visible-host',
             linux_port='22', linux_user='ops', linux_passwd='credential-value',
