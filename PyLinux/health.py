@@ -92,6 +92,79 @@ def prometheus_metric_values():
     return values
 
 
+def _component_status(status, freshness=None):
+    """Normalize persisted subsystem evidence without inventing health."""
+    if status in ('failed', 'error'):
+        return 'error'
+    if freshness in ('stale', 'absent'):
+        return freshness
+    if status in ('success', 'healthy'):
+        return 'healthy'
+    if status in ('running', 'pending'):
+        return status
+    return 'unavailable'
+
+
+def runtime_health_summary():
+    """Return safe, database-backed health evidence for the runtime center."""
+    from django.conf import settings
+    from devops.governance.reliability_impl import platform_reliability_summary
+
+    evidence = platform_reliability_summary()
+    scheduler = evidence['scheduler']
+    monitor = next((item for item in scheduler if item['task_name'] == 'monitor'), None)
+    scheduler_states = [item['freshness'] for item in scheduler]
+    scheduler_status = 'healthy' if scheduler and all(
+        state in ('healthy', 'running', 'pending') for state in scheduler_states
+    ) else ('stale' if 'stale' in scheduler_states else ('error' if 'failed' in scheduler_states else 'unavailable'))
+
+    notifications = evidence['notifications']
+    notification_states = [item['freshness'] for item in notifications]
+    notification_status = (
+        'healthy' if notifications and all(state == 'healthy' for state in notification_states)
+        else 'error' if 'failed' in notification_states
+        else 'stale' if 'stale' in notification_states
+        else 'unavailable'
+    )
+    backup_configured = bool(getattr(settings, 'BACKUP_S3_CONFIG', None))
+    return {
+        'scheduler': {'status': scheduler_status, 'tasks': scheduler},
+        'collection': {
+            'status': _component_status(
+                monitor['status'] if monitor else None,
+                monitor['freshness'] if monitor else 'absent',
+            ),
+            'last_finished_at': monitor['last_finished_at'] if monitor else None,
+            'next_run_at': monitor['next_run_at'] if monitor else None,
+        },
+        'notifications': {'status': notification_status, 'channels': notifications},
+        'backup': {
+            'status': 'unavailable',
+            'configured': backup_configured,
+            'message': '未记录最近备份结果，不能证明备份可恢复',
+        },
+    }
+
+
+def worker_health_summary(worker):
+    """Classify the existing safe worker aggregate for the runtime center."""
+    if not worker:
+        return {'status': 'unavailable'}
+    if worker.get('failed', 0) or worker.get('timed_out', 0):
+        status = 'error'
+    elif worker.get('running', 0) or worker.get('pending', 0):
+        status = 'running'
+    else:
+        status = 'healthy'
+    return {
+        'status': status,
+        'pending': worker.get('pending', 0),
+        'running': worker.get('running', 0),
+        'failed': worker.get('failed', 0),
+        'timed_out': worker.get('timed_out', 0),
+    }
+
+
 def prometheus_metrics_text(values):
     lines = [
         '# HELP pylinux_background_jobs Number of background jobs by status.',
@@ -129,6 +202,8 @@ def runtime_status(request):
             return JsonResponse({'ok': False, 'status': 'not_ready'}, status=503)
         counts = runtime_counts()
         worker = summarize_background_jobs()
+        health = runtime_health_summary()
+        health['worker'] = worker_health_summary(worker)
     except DatabaseError:
         return JsonResponse({'ok': False, 'status': 'not_ready'}, status=503)
 
@@ -138,6 +213,7 @@ def runtime_status(request):
         'database': 'ready',
         'counts': counts,
         'worker': worker,
+        'health': health,
     })
 
 
