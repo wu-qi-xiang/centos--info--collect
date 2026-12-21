@@ -1,0 +1,566 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}添加服务器 - Linux监控系统{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4">
+    <div class="ops-page-header">
+        <div>
+            <h1 class="ops-page-title"><i class="fas fa-plus-circle me-2 text-primary"></i>添加服务器</h1>
+            <p class="ops-page-subtitle">配置新的 Linux 服务器连接信息。</p>
+        </div>
+        <div class="ops-header-actions">
+            <a href="{% url 'linux_detail' %}" class="btn btn-outline-secondary"><i class="fas fa-arrow-left me-1"></i>返回资产列表</a>
+        </div>
+    </div>
+
+    <div class="row justify-content-center">
+        <div class="col-lg-10 col-xl-8">
+            <!-- 表单卡片 -->
+            <div class="card-modern" data-validate>
+                <div class="form-header">
+                    <div class="d-flex align-items-center mb-3">
+                        <div class="form-icon me-3">
+                            <i class="fas fa-server fa-2x text-primary"></i>
+                        </div>
+                        <div>
+                            <h4 class="mb-1">服务器配置</h4>
+                            <p class="text-muted mb-0">请填写服务器的连接信息</p>
+                        </div>
+                    </div>
+                </div>
+
+                <form id="serverForm" method="post" action="." enctype="multipart/form-data" data-autosave>
+                    {% csrf_token %}
+                    {% include "includes/form_errors.html" %}
+
+                    <!-- 基本信息 -->
+                    <div class="form-section">
+                        <h5 class="form-section-title">
+                            <i class="fas fa-info-circle me-2"></i>基本信息
+                        </h5>
+
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group-custom">
+                                    <label class="form-label-custom" for="linux_name">
+                                        <i class="fas fa-tag me-2"></i>服务器名称 <span class="text-danger">*</span>
+                                    </label>
+                                    <input type="text" class="form-control-custom" id="linux_name" name="linux_name"
+                                        placeholder="例如: Web-Server-01" value="{{ request.POST.linux_name }}" required data-tooltip="为服务器设置一个易识别的名称">
+                                    <small class="form-text text-muted">
+                                        <i class="fas fa-lightbulb me-1"></i>建议使用有意义的名称，如 Web-Server-01
+                                    </small>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group-custom">
+                                    <label class="form-label-custom" for="linux_ip">
+                                        <i class="fas fa-globe me-2"></i>IP地址 <span class="text-danger">*</span>
+                                    </label>
+                                    <input type="text" class="form-control-custom" id="linux_ip" name="linux_ip"
+                                        placeholder="例如: 192.168.1.100" value="{{ request.POST.linux_ip }}" required
+                                        pattern="^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$"
+                                        data-tooltip="服务器的IP地址">
+                                    <small class="form-text text-muted">
+                                        <i class="fas fa-info-circle me-1"></i>支持IPv4地址格式
+                                    </small>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group-custom">
+                                    <label class="form-label-custom" for="linux_hostname">
+                                        <i class="fas fa-desktop me-2"></i>主机名
+                                    </label>
+                                    <input type="text" class="form-control-custom" id="linux_hostname"
+                                        name="linux_hostname" placeholder="例如: web-server-01" value="{{ request.POST.linux_hostname }}" data-tooltip="服务器的主机名">
+                                    <small class="form-text text-muted">
+                                        <i class="fas fa-info-circle me-1"></i>可选，用于标识服务器
+                                    </small>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group-custom">
+                                    <label class="form-label-custom" for="linux_port">
+                                        <i class="fas fa-plug me-2"></i>SSH端口
+                                    </label>
+                                    <input type="number" class="form-control-custom" id="linux_port" name="linux_port"
+                                        placeholder="22" value="{{ request.POST.linux_port|default:'22' }}" min="1" max="65535" data-tooltip="SSH服务端口，默认为22">
+                                    <small class="form-text text-muted">
+                                        <i class="fas fa-info-circle me-1"></i>默认SSH端口为22
+                                    </small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 认证信息 -->
+                    <div class="form-section">
+                        <h5 class="form-section-title">
+                            <i class="fas fa-key me-2"></i>认证信息
+                        </h5>
+
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="form-group-custom">
+                                    <label class="form-label-custom">
+                                        <i class="fas fa-shield-alt me-2"></i>认证方式
+                                    </label>
+                                    <div class="btn-group w-100" role="group" aria-label="SSH认证方式">
+                                        <input type="radio" class="btn-check" name="linux_auth_type" id="authPassword"
+                                            value="password" autocomplete="off" {% if request.POST.linux_auth_type != "key" %}checked{% endif %}>
+                                        <label class="btn btn-outline-primary" for="authPassword">密码</label>
+                                        <input type="radio" class="btn-check" name="linux_auth_type" id="authKey"
+                                            value="key" autocomplete="off" {% if request.POST.linux_auth_type == "key" %}checked{% endif %}>
+                                        <label class="btn btn-outline-primary" for="authKey">SSH Key</label>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group-custom">
+                                    <label class="form-label-custom" for="linux_user">
+                                        <i class="fas fa-user me-2"></i>用户名 <span class="text-danger">*</span>
+                                    </label>
+                                    <input type="text" class="form-control-custom" id="linux_user" name="linux_user"
+                                        placeholder="例如: root" value="{{ request.POST.linux_user }}" required data-tooltip="SSH登录用户名">
+                                    <small class="form-text text-muted">
+                                        <i class="fas fa-shield-alt me-1"></i>建议使用具有管理权限的用户
+                                    </small>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group-custom">
+                                    <label class="form-label-custom" for="linux_passwd">
+                                        <i class="fas fa-lock me-2"></i>密码 <span class="text-danger">*</span>
+                                    </label>
+                                    <div class="input-group">
+                                        <input type="password" class="form-control-custom" id="linux_passwd"
+                                            name="linux_passwd" placeholder="请输入密码" required data-tooltip="SSH登录密码">
+                                        <button class="btn btn-outline-secondary" type="button" id="togglePassword"
+                                            data-tooltip="显示/隐藏密码">
+                                            <i class="fas fa-eye"></i>
+                                        </button>
+                                    </div>
+                                    <small class="form-text text-muted">
+                                        <i class="fas fa-lock me-1"></i>密码将加密存储；SSH Key 模式可作为 sudo 或私钥补充密码
+                                    </small>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row" id="privateKeyFields" style="display: none;">
+                            <div class="col-md-12">
+                                <div class="form-group-custom">
+                                    <label class="form-label-custom" for="linux_private_key">
+                                        <i class="fas fa-file-signature me-2"></i>SSH私钥 <span class="text-danger">*</span>
+                                    </label>
+                                    <textarea class="form-control-custom" id="linux_private_key" name="linux_private_key"
+                                        rows="8" placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"
+                                        data-tooltip="粘贴PEM/OpenSSH格式私钥内容"></textarea>
+                                    <small class="form-text text-muted">
+                                        <i class="fas fa-lock me-1"></i>私钥内容会加密存储
+                                    </small>
+                                </div>
+                            </div>
+                            <div class="col-md-12">
+                                <div class="form-group-custom">
+                                    <label class="form-label-custom" for="linux_private_key_passphrase">
+                                        <i class="fas fa-key me-2"></i>私钥口令
+                                    </label>
+                                    <input type="password" class="form-control-custom" id="linux_private_key_passphrase"
+                                        name="linux_private_key_passphrase" placeholder="私钥无口令可留空"
+                                        data-tooltip="私钥passphrase，可选">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 服务信息 -->
+                    <div class="form-section">
+                        <h5 class="form-section-title">
+                            <i class="fas fa-cogs me-2"></i>服务信息
+                        </h5>
+
+                        <div class="form-group-custom">
+                            <label class="form-label-custom" for="linux_app">
+                                <i class="fas fa-list me-2"></i>运行的服务
+                            </label>
+                            <textarea class="form-control-custom" id="linux_app" name="linux_app" rows="4"
+                                placeholder="例如: Nginx, MySQL, Redis, Docker..."
+                                data-tooltip="描述服务器上运行的主要服务">{{ request.POST.linux_app }}</textarea>
+                            <small class="form-text text-muted">
+                                <i class="fas fa-info-circle me-1"></i>可选，用于记录服务器用途和运行的服务
+                            </small>
+                        </div>
+                    </div>
+
+                    <!-- 连接测试结果 -->
+                    <div id="connectionResult" class="connection-result" style="display: none;">
+                        <div class="alert alert-info">
+                            <i class="fas fa-spinner fa-spin me-2"></i>正在测试连接...
+                        </div>
+                    </div>
+
+                    <!-- 操作按钮 -->
+                    <div class="form-actions">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div class="form-progress">
+                                <small class="text-muted">
+                                    <i class="fas fa-info-circle me-1"></i>
+                                    <span class="required-fields">必填字段</span> 已填写
+                                    <span id="progressCount">0/4</span>
+                                </small>
+                                <div class="progress-custom mt-2">
+                                    <div class="progress-bar-custom" id="formProgress" style="width: 0%"></div>
+                                </div>
+                            </div>
+                            <div class="action-buttons">
+                                <button type="button" class="btn btn-outline-primary btn-custom me-2"
+                                    id="testConnection">
+                                    <i class="fas fa-plug me-1"></i>测试连接
+                                </button>
+                                <button type="submit" class="btn btn-success btn-custom" id="submitBtn">
+                                    <i class="fas fa-check me-1"></i>添加服务器
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+
+            <!-- 帮助信息 -->
+            <div class="help-section mt-4" data-aos="fade-up" data-aos-delay="200">
+                <div class="card-custom">
+                    <div class="card-body">
+                        <h6 class="mb-3">
+                            <i class="fas fa-question-circle me-2 text-info"></i>配置帮助
+                        </h6>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="help-item">
+                                    <h6><i class="fas fa-network-wired me-2"></i>网络要求</h6>
+                                    <ul class="help-list">
+                                        <li>确保服务器SSH服务已启动</li>
+                                        <li>网络连接正常，端口可访问</li>
+                                        <li>防火墙允许SSH连接</li>
+                                    </ul>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="help-item">
+                                    <h6><i class="fas fa-shield-alt me-2"></i>安全建议</h6>
+                                    <ul class="help-list">
+                                        <li>使用强密码或密钥认证</li>
+                                        <li>定期更换登录凭据</li>
+                                        <li>限制用户权限范围</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 连接测试模态框 -->
+<div class="modal fade" id="testModal" tabindex="-1" aria-labelledby="testModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="testModalLabel">
+                    <i class="fas fa-plug me-2"></i>连接测试
+                </h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="关闭">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div id="testProgress" class="text-center">
+                    <div class="spinner-border text-primary mb-3" role="status">
+                        <span class="visually-hidden">测试中...</span>
+                    </div>
+                    <p>正在测试服务器连接...</p>
+                </div>
+                <div id="testResult" style="display: none;"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-dismiss="modal">关闭</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock content %}
+
+{% block script %}
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const form = document.getElementById('serverForm');
+        const testBtn = document.getElementById('testConnection');
+        const submitBtn = document.getElementById('submitBtn');
+        const togglePasswordBtn = document.getElementById('togglePassword');
+        const passwordInput = document.getElementById('linux_passwd');
+        const privateKeyFields = document.getElementById('privateKeyFields');
+        const privateKeyInput = document.getElementById('linux_private_key');
+        const progressBar = document.getElementById('formProgress');
+        const progressCount = document.getElementById('progressCount');
+
+        // 必填字段
+        const requiredFields = ['linux_name', 'linux_ip', 'linux_user'];
+
+        function currentAuthType() {
+            const selected = document.querySelector('input[name="linux_auth_type"]:checked');
+            return selected ? selected.value : 'password';
+        }
+
+        function requiredCredentialFields() {
+            return currentAuthType() === 'key' ? ['linux_private_key'] : ['linux_passwd'];
+        }
+
+        function updateAuthFields() {
+            const keyAuth = currentAuthType() === 'key';
+            privateKeyFields.style.display = keyAuth ? 'block' : 'none';
+            passwordInput.required = !keyAuth;
+            privateKeyInput.required = keyAuth;
+            if (!keyAuth) {
+                privateKeyInput.value = '';
+                document.getElementById('linux_private_key_passphrase').value = '';
+            }
+            updateFormProgress();
+        }
+
+        // 密码显示/隐藏切换
+        togglePasswordBtn.addEventListener('click', function () {
+            const type = passwordInput.getAttribute('type') === 'password' ? 'text' : 'password';
+            passwordInput.setAttribute('type', type);
+
+            const icon = this.querySelector('i');
+            icon.className = type === 'password' ? 'fas fa-eye' : 'fas fa-eye-slash';
+        });
+
+        // 表单进度更新
+        function updateFormProgress() {
+            let filledCount = 0;
+            const fields = requiredFields.concat(requiredCredentialFields());
+            fields.forEach(fieldName => {
+                const field = document.getElementById(fieldName);
+                if (field && field.value.trim()) {
+                    filledCount++;
+                }
+            });
+
+            const percentage = (filledCount / fields.length) * 100;
+            progressBar.style.width = percentage + '%';
+            progressCount.textContent = `${filledCount}/${fields.length}`;
+
+            // 更新提交按钮状态
+            submitBtn.disabled = filledCount < fields.length;
+        }
+
+        // 监听表单字段变化
+        requiredFields.forEach(fieldName => {
+            const field = document.getElementById(fieldName);
+            if (field) {
+                field.addEventListener('input', updateFormProgress);
+                field.addEventListener('blur', function () {
+                    validateField(this);
+                });
+            }
+        });
+        ['linux_passwd', 'linux_private_key'].forEach(fieldName => {
+            const field = document.getElementById(fieldName);
+            if (field) {
+                field.addEventListener('input', updateFormProgress);
+                field.addEventListener('blur', function () {
+                    validateField(this);
+                });
+            }
+        });
+        document.querySelectorAll('input[name="linux_auth_type"]').forEach(field => {
+            field.addEventListener('change', updateAuthFields);
+        });
+
+        // 字段验证
+        function validateField(field) {
+            const value = field.value.trim();
+            let isValid = true;
+            let message = '';
+
+            if (field.hasAttribute('required') && !value) {
+                isValid = false;
+                message = '此字段为必填项';
+            } else if (field.id === 'linux_ip' && value) {
+                const ipPattern = /^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$/;
+                if (!ipPattern.test(value)) {
+                    isValid = false;
+                    message = '请输入有效的IP地址';
+                }
+            } else if (field.id === 'linux_port' && value) {
+                const port = parseInt(value);
+                if (port < 1 || port > 65535) {
+                    isValid = false;
+                    message = '端口号必须在1-65535之间';
+                }
+            }
+
+            if (isValid) {
+                field.classList.remove('is-invalid');
+                field.classList.add('is-valid');
+                clearFieldError(field);
+            } else {
+                field.classList.remove('is-valid');
+                field.classList.add('is-invalid');
+                showFieldError(field, message);
+            }
+
+            return isValid;
+        }
+
+        // 显示字段错误
+        function showFieldError(field, message) {
+            clearFieldError(field);
+            const errorElement = document.createElement('div');
+            errorElement.className = 'field-error';
+            errorElement.textContent = message;
+            field.parentNode.appendChild(errorElement);
+        }
+
+        // 清除字段错误
+        function clearFieldError(field) {
+            const errorElement = field.parentNode.querySelector('.field-error');
+            if (errorElement) {
+                errorElement.remove();
+            }
+        }
+
+        // 连接测试
+        testBtn.addEventListener('click', function () {
+            // 验证必要字段
+            const requiredForTest = ['linux_ip', 'linux_user'].concat(requiredCredentialFields());
+            let canTest = true;
+
+            requiredForTest.forEach(fieldName => {
+                const field = document.getElementById(fieldName);
+                if (!field.value.trim()) {
+                    canTest = false;
+                    field.focus();
+                    showNotification('请先填写必要的连接信息', 'warning');
+                    return;
+                }
+            });
+
+            if (!canTest) return;
+
+            // 显示测试模态框
+            $('#testModal').modal('show');
+
+            // 执行连接测试
+            const formData = new FormData(form);
+
+            fetch('/connect_test/', {
+                method: 'POST',
+                body: formData,
+                headers: {
+                    'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+                }
+            })
+                .then(response => response.text())
+                .then(data => {
+                    document.getElementById('testProgress').style.display = 'none';
+                    const resultDiv = document.getElementById('testResult');
+                    resultDiv.style.display = 'block';
+
+                    if (data.includes('成功') || data.includes('连接正常')) {
+                        resultDiv.innerHTML = `
+                    <div class="alert alert-success">
+                        <i class="fas fa-check-circle me-2"></i>
+                        <strong>连接成功！</strong><br>
+                        ${data}
+                    </div>
+                `;
+                        showNotification('服务器连接测试成功', 'success');
+                    } else {
+                        resultDiv.innerHTML = `
+                    <div class="alert alert-danger">
+                        <i class="fas fa-exclamation-circle me-2"></i>
+                        <strong>连接失败</strong><br>
+                        ${data}
+                    </div>
+                `;
+                        showNotification('服务器连接测试失败', 'error');
+                    }
+                })
+                .catch(error => {
+                    document.getElementById('testProgress').style.display = 'none';
+                    const resultDiv = document.getElementById('testResult');
+                    resultDiv.style.display = 'block';
+                    resultDiv.innerHTML = `
+                <div class="alert alert-danger">
+                    <i class="fas fa-exclamation-circle me-2"></i>
+                    <strong>测试出错</strong><br>
+                    网络错误或服务器无响应
+                </div>
+            `;
+                    showNotification('连接测试出错', 'error');
+                });
+        });
+
+        // 表单提交
+        form.addEventListener('submit', function (e) {
+            e.preventDefault();
+
+            // 验证所有必填字段
+            let isValid = true;
+            requiredFields.concat(requiredCredentialFields()).forEach(fieldName => {
+                const field = document.getElementById(fieldName);
+                if (!validateField(field)) {
+                    isValid = false;
+                }
+            });
+
+            if (!isValid) {
+                showNotification('请检查并填写所有必填字段', 'error');
+                return;
+            }
+
+            // 提交表单
+            const originalText = submitBtn.innerHTML;
+            submitBtn.innerHTML = '<span class="loading"></span> 添加中...';
+            submitBtn.disabled = true;
+
+            // 实际提交
+            this.submit();
+        });
+
+        // 初始化进度
+        updateAuthFields();
+        updateFormProgress();
+
+        // IP地址格式化
+        document.getElementById('linux_ip').addEventListener('input', function () {
+            let value = this.value.replace(/[^\d.]/g, '');
+            this.value = value;
+        });
+
+        // 端口号限制
+        document.getElementById('linux_port').addEventListener('input', function () {
+            let value = parseInt(this.value);
+            if (value > 65535) this.value = 65535;
+            if (value < 1) this.value = 1;
+        });
+    });
+    // 通知函数
+    function showNotification(message, type = 'info', duration = 5000) {
+        if (window.app && window.app.notifications) {
+            window.app.notifications.show(message, type, duration);
+        } else {
+            alert(message);
+        }
+    }
+</script>
+{% endblock script %}

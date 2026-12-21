@@ -1,0 +1,252 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}本地资产 - Linux监控系统{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4">
+    <div class="ops-page-header">
+        <div>
+            <h1 class="ops-page-title"><i class="fas fa-desktop me-2 text-primary"></i>本地资产</h1>
+            <p class="ops-page-subtitle">本地资产的系统信息概览。</p>
+        </div>
+        <div class="ops-header-actions">
+            <button type="button" class="btn btn-primary" onclick="location.reload()">
+                <i class="fas fa-sync-alt me-1"></i>刷新
+            </button>
+        </div>
+    </div>
+
+
+
+    <!-- 详细信息 -->
+    <div class="row g-4">
+        <!-- 系统基本信息 -->
+        <div class="col-lg-6">
+            <div class="info-card">
+                <div class="card-header">
+                    <h5><i class="fas fa-info-circle me-2 text-primary"></i>系统基本信息</h5>
+                </div>
+                <div class="card-body">
+                    <div class="info-table">
+                        <div class="info-row">
+                            <div class="info-label">
+                                <i class="fas fa-network-wired me-2 text-primary"></i>内网IP
+                            </div>
+                            <div class="info-value">
+                                <code>{{ intranet_ip|default:"未获取" }}</code>
+                            </div>
+                        </div>
+                        <div class="info-row">
+                            <div class="info-label">
+                                <i class="fas fa-globe me-2 text-success"></i>外网IP
+                            </div>
+                            <div class="info-value">
+                                <code>{{ outside_ip|default:"未获取" }}</code>
+                            </div>
+                        </div>
+                        <div class="info-row">
+                            <div class="info-label">
+                                <i class="fas fa-desktop me-2 text-info"></i>系统版本
+                            </div>
+                            <div class="info-value">{{ release|default:"未知" }}</div>
+                        </div>
+                        <div class="info-row">
+                            <div class="info-label">
+                                <i class="fas fa-cog me-2 text-warning"></i>内核版本
+                            </div>
+                            <div class="info-value">{{ kernel|default:"未知" }}</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- CPU信息 -->
+        <div class="col-lg-6">
+            <div class="info-card">
+                <div class="card-header">
+                    <h5><i class="fas fa-microchip me-2 text-danger"></i>CPU信息</h5>
+                </div>
+                <div class="card-body text-center">
+                    <div class="cpu-display">
+                        <div class="cpu-number metric-value">{{ cpu|default:"0" }}</div>
+                        <div class="cpu-label">CPU核心数</div>
+                        <div class="cpu-usage mt-3">
+                            <div class="usage-ring">
+                                <div class="usage-fill" style="--usage: 35"></div>
+                                <div class="usage-text">35%</div>
+                            </div>
+                            <div class="usage-label">当前使用率</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 内存信息 -->
+        <div class="col-lg-6">
+            <div class="info-card">
+                <div class="card-header">
+                    <h5><i class="fas fa-memory me-2 text-warning"></i>内存信息</h5>
+                </div>
+                <div class="card-body">
+                    <div class="memory-grid">
+                        <div class="row text-center mb-3 metric-grid">
+                            <div class="col-3 metric-col">
+                                <div class="memory-item">
+                                    <div class="memory-value text-primary metric-value">{{ total_mem|default:"0" }}</div>
+                                    <div class="memory-label">总内存</div>
+                                </div>
+                            </div>
+                            <div class="col-3 metric-col">
+                                <div class="memory-item">
+                                    <div class="memory-value text-danger metric-value">{{ used_mem|default:"0" }}</div>
+                                    <div class="memory-label">已使用</div>
+                                </div>
+                            </div>
+                            <div class="col-3 metric-col">
+                                <div class="memory-item">
+                                    <div class="memory-value text-success metric-value">{{ free_mem|default:"0" }}</div>
+                                    <div class="memory-label">空闲</div>
+                                </div>
+                            </div>
+                            <div class="col-3 metric-col">
+                                <div class="memory-item">
+                                    <div class="memory-value text-info metric-value">{{ available_mem|default:"0" }}</div>
+                                    <div class="memory-label">可用</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="progress-wrapper">
+                            <div class="progress-info">
+                                <span>内存使用率</span>
+                                <span id="memoryUsage">计算中...</span>
+                            </div>
+                            <div class="progress-bar">
+                                <div class="progress-fill" id="memoryBar"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 磁盘信息 -->
+        <div class="col-lg-6">
+            <div class="info-card">
+                <div class="card-header">
+                    <h5><i class="fas fa-hdd me-2 text-info"></i>磁盘信息</h5>
+                </div>
+                <div class="card-body">
+                    <div class="disk-grid">
+                        <div class="row text-center mb-3 metric-grid">
+                            <div class="col-4 metric-col">
+                                <div class="disk-item">
+                                    <div class="disk-value text-primary metric-value">{{ total_disk|default:"0" }}</div>
+                                    <div class="disk-label">总容量</div>
+                                </div>
+                            </div>
+                            <div class="col-4 metric-col">
+                                <div class="disk-item">
+                                    <div class="disk-value text-danger metric-value">{{ used_disk|default:"0" }}</div>
+                                    <div class="disk-label">已使用</div>
+                                </div>
+                            </div>
+                            <div class="col-4 metric-col">
+                                <div class="disk-item">
+                                    <div class="disk-value text-success metric-value">{{ available_disk|default:"0" }}</div>
+                                    <div class="disk-label">可用</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="progress-wrapper">
+                            <div class="progress-info">
+                                <span>磁盘使用率</span>
+                                <span id="diskUsage">计算中...</span>
+                            </div>
+                            <div class="progress-bar">
+                                <div class="progress-fill" id="diskBar"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        // 计算内存使用率
+        calculateMemoryUsage();
+
+        // 计算磁盘使用率
+        calculateDiskUsage();
+
+        // 添加页面动画
+        animateCards();
+    });
+
+    function calculateMemoryUsage() {
+        const totalMem = parseValue('{{ total_mem|default:"0" }}');
+        const usedMem = parseValue('{{ used_mem|default:"0" }}');
+
+        if (totalMem > 0) {
+            const usage = Math.round((usedMem / totalMem) * 100);
+            document.getElementById('memoryUsage').textContent = usage + '%';
+            document.getElementById('memoryBar').style.width = usage + '%';
+
+            // 根据使用率改变颜色
+            const bar = document.getElementById('memoryBar');
+            if (usage > 80) {
+                bar.style.background = 'var(--danger-color)';
+            } else if (usage > 60) {
+                bar.style.background = 'var(--warning-color)';
+            } else {
+                bar.style.background = 'var(--success-color)';
+            }
+        }
+    }
+
+    function calculateDiskUsage() {
+        const totalDisk = parseValue('{{ total_disk|default:"0" }}');
+        const usedDisk = parseValue('{{ used_disk|default:"0" }}');
+
+        if (totalDisk > 0) {
+            const usage = Math.round((usedDisk / totalDisk) * 100);
+            document.getElementById('diskUsage').textContent = usage + '%';
+            document.getElementById('diskBar').style.width = usage + '%';
+
+            // 根据使用率改变颜色
+            const bar = document.getElementById('diskBar');
+            if (usage > 90) {
+                bar.style.background = 'var(--danger-color)';
+            } else if (usage > 70) {
+                bar.style.background = 'var(--warning-color)';
+            } else {
+                bar.style.background = 'var(--success-color)';
+            }
+        }
+    }
+
+    function parseValue(str) {
+        const match = str.match(/(\d+(?:\.\d+)?)/);
+        return match ? parseFloat(match[1]) : 0;
+    }
+
+    function animateCards() {
+        const cards = document.querySelectorAll('.info-card');
+        cards.forEach((card, index) => {
+            card.style.opacity = '0';
+            card.style.transform = 'translateY(20px)';
+
+            setTimeout(() => {
+                card.style.transition = 'all 0.5s ease';
+                card.style.opacity = '1';
+                card.style.transform = 'translateY(0)';
+            }, index * 100);
+        });
+    }
+</script>
+{% endblock content %}

@@ -1,0 +1,1070 @@
+.devops-vue-shell {
+    display: grid;
+    gap: 14px;
+    color: var(--ops-text);
+}
+
+.global-search-trigger kbd, .global-search-dialog kbd { margin-left: 4px; padding: 2px 5px; border: 1px solid currentColor; border-radius: 4px; font-size: 10px; opacity: .7; }
+.global-search-backdrop { position: fixed; inset: 0; z-index: 1050; display: flex; justify-content: center; align-items: flex-start; padding: 10vh 16px 24px; background: rgba(15, 23, 42, .42); }
+.global-search-dialog { width: min(680px, 100%); max-height: 78vh; overflow: auto; border: 1px solid var(--ops-geist-line-strong, #d4d4d4); border-radius: 8px; background: #fff; box-shadow: 0 18px 60px rgba(15, 23, 42, .24); }
+.global-search-header { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; padding: 16px 18px 10px; border-bottom: 1px solid #eaeaea; }
+.global-search-header h2 { margin: 0; font-size: 17px; }
+.global-search-header p { margin: 4px 0 0; color: #737373; font-size: 12px; }
+.global-search-input-row { display: flex; align-items: center; gap: 10px; padding: 12px 18px; border-bottom: 1px solid #eaeaea; }
+.global-search-input-row > i { color: #0070f3; }
+.global-search-input-row .form-control { border: 0; box-shadow: none; min-height: 34px; }
+.global-search-state { padding: 30px 18px; text-align: center; color: #737373; font-size: 13px; }
+.global-search-error { color: #b91c1c; }
+.global-search-results { padding: 8px 18px 18px; }
+.global-search-group { margin-top: 10px; }
+.global-search-group h3 { margin: 0 0 5px; color: #737373; font-size: 11px; font-weight: 700; text-transform: uppercase; }
+.global-search-result { display: flex; align-items: center; gap: 10px; padding: 9px 8px; border-radius: 5px; color: #171717; text-decoration: none; }
+.global-search-result:hover, .global-search-result:focus { background: #eef6ff; color: #0070f3; }
+.global-search-result-icon { display: grid; width: 26px; height: 26px; place-items: center; border-radius: 4px; background: #f5f5f5; font-size: 11px; }
+.global-search-result strong, .global-search-result small { display: block; }
+.global-search-result strong { font-size: 13px; }
+.global-search-result small { margin-top: 2px; color: #737373; font-size: 11px; }
+
+body.ops-console .devops-vue-shell:not(.ops-geist-console),
+body.ops-console .devops-vue-shell:not(.ops-geist-console) .vue-user-line { color: var(--ops-console-text); }
+body.ops-console .devops-vue-shell:not(.ops-geist-console) .vue-topbar,
+body.ops-console .devops-vue-shell:not(.ops-geist-console) .vue-tabs,
+body.ops-console .devops-vue-shell:not(.ops-geist-console) .vue-panel,
+body.ops-console .devops-vue-shell:not(.ops-geist-console) .vue-stat-card,
+body.ops-console .devops-vue-shell:not(.ops-geist-console) .vue-loading { background: var(--ops-console-surface); border-color: var(--ops-console-line); box-shadow: none; }
+body.ops-console .devops-vue-shell:not(.ops-geist-console) .vue-topbar { border-inline-start: 3px solid var(--ops-console-signal); }
+body.ops-console .devops-vue-shell:not(.ops-geist-console) .vue-tab.active,
+body.ops-console .devops-vue-shell:not(.ops-geist-console) .vue-tab:hover { background: var(--ops-console-raised); color: var(--ops-console-signal); }
+body.ops-console .devops-vue-shell:not(.ops-geist-console) .vue-role-pill,
+body.ops-console .devops-vue-shell:not(.ops-geist-console) .vue-panel-count,
+body.ops-console .devops-vue-shell:not(.ops-geist-console) .vue-tab em { background: var(--ops-console-raised); color: var(--ops-console-muted); }
+body.ops-console .devops-vue-shell:not(.ops-geist-console) .vue-avatar,
+body.ops-console .devops-vue-shell:not(.ops-geist-console) .vue-stat-icon { background: var(--ops-console-raised); color: var(--ops-console-signal); }
+
+@media (max-width: 768px) {
+    .devops-vue-shell .vue-topbar { flex-direction: column; }
+    .devops-vue-shell .vue-topbar-actions { justify-content: flex-start; }
+    .devops-vue-shell .vue-stat-grid,
+    .devops-vue-shell .vue-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Geist control plane: compact neutral surfaces with semantic status colors. */
+.ops-geist-console {
+    --ops-geist-canvas: #fafafa;
+    --ops-geist-surface: #ffffff;
+    --ops-geist-raised: #f5f5f5;
+    --ops-geist-line: #eaeaea;
+    --ops-geist-line-strong: #d4d4d4;
+    --ops-geist-text: #171717;
+    --ops-geist-muted: #737373;
+    --ops-geist-blue: #0070f3;
+    --ops-geist-green: #15803d;
+    --ops-geist-amber: #a16207;
+    --ops-geist-red: #dc2626;
+    min-width: 0;
+    padding: 2px;
+    color: var(--ops-geist-text);
+    background: var(--ops-geist-canvas);
+}
+
+.ops-geist-console.devops-vue-shell { gap: 10px; }
+.ops-geist-console .vue-loading,
+.ops-geist-console .vue-topbar,
+.ops-geist-console .vue-tabs,
+.ops-geist-console .vue-panel,
+.ops-geist-console .vue-stat-card {
+    border-color: var(--ops-geist-line);
+    border-radius: 6px;
+    background: var(--ops-geist-surface);
+    box-shadow: none;
+}
+.ops-geist-console .vue-topbar { padding: 13px 14px; border-inline-start: 3px solid var(--ops-geist-blue); }
+.ops-geist-console .vue-title { font-size: 18px; font-weight: 700; letter-spacing: 0; }
+.ops-geist-console .vue-subtitle,
+.ops-geist-console .vue-user-line,
+.ops-geist-console .vue-stat-label,
+.ops-geist-console .vue-stat-note,
+.ops-geist-console .vue-row-meta { color: var(--ops-geist-muted); }
+.ops-geist-console .vue-tabs { gap: 2px; padding: 4px; }
+.ops-geist-console .vue-tab-group { padding: 2px 6px 3px; border-color: var(--ops-geist-line); }
+.ops-geist-console .vue-tab-group-label { min-height: 19px; color: var(--ops-geist-muted); font-size: 9px; }
+.ops-geist-console .vue-tab-group-label i { color: var(--ops-geist-blue); }
+.ops-geist-console .vue-tab-group-label small { display: none; }
+.ops-geist-console .vue-tab-group-items { gap: 2px; }
+.ops-geist-console .vue-tab { min-height: 32px; border-radius: 4px; padding: 6px 9px; color: #525252; font-size: 13px; font-weight: 600; }
+.ops-geist-console .vue-tab.active,
+.ops-geist-console .vue-tab:hover { color: var(--ops-geist-blue); background: #eef6ff; }
+.ops-geist-console .vue-avatar,
+.ops-geist-console .vue-stat-icon,
+.ops-geist-console .vue-host-avatar { border-radius: 5px; background: #f5f5f5; color: var(--ops-geist-blue); }
+.ops-geist-console .vue-role-pill,
+.ops-geist-console .vue-panel-count,
+.ops-geist-console .vue-tab em { border-radius: 4px; padding: 4px 6px; background: #f5f5f5; color: #525252; }
+.ops-geist-console .vue-stat-card { gap: 10px; padding: 12px; }
+.ops-geist-console .vue-stat-value { font-size: 23px; font-weight: 700; }
+.ops-geist-console .vue-panel-header { min-height: 42px; padding: 9px 12px; border-color: var(--ops-geist-line); background: var(--ops-geist-raised); }
+.ops-geist-console .vue-panel-title { font-size: 13px; font-weight: 700; }
+.ops-geist-console .vue-panel-title i { color: var(--ops-geist-blue); }
+.ops-geist-console .vue-panel-body { padding: 12px; }
+.ops-geist-console .vue-row,
+.ops-geist-console .vue-command-row,
+.ops-geist-console .vue-host-row { border-color: var(--ops-geist-line); border-radius: 5px; background: #fff; }
+.ops-geist-console .vue-row:hover,
+.ops-geist-console .vue-command-row:hover,
+.ops-geist-console .vue-host-row:hover { border-color: var(--ops-geist-line-strong); background: #fafafa; }
+.ops-geist-console :is(.form-control, .form-select) { min-height: 32px; border-color: var(--ops-geist-line-strong); border-radius: 5px; color: var(--ops-geist-text); box-shadow: none; }
+.ops-geist-console :is(.form-control, .form-select):focus { border-color: var(--ops-geist-blue); box-shadow: 0 0 0 2px rgba(0, 112, 243, .14); }
+.ops-geist-console .btn { min-height: 32px; border-radius: 5px; font-weight: 600; }
+.ops-geist-console .btn-primary { border-color: #171717; background: #171717; color: #fff; }
+.ops-geist-console .btn-primary:hover,
+.ops-geist-console .btn-primary:focus { border-color: #000; background: #000; color: #fff; }
+.ops-geist-console .btn-outline-primary { border-color: var(--ops-geist-line-strong); color: #262626; }
+.ops-geist-console .btn-outline-primary:hover { border-color: #171717; background: #171717; color: #fff; }
+.ops-geist-console .vue-status { border-radius: 4px; font-weight: 700; }
+.ops-geist-console .vue-status.success { color: var(--ops-geist-green); background: #f0fdf4; }
+.ops-geist-console .vue-status.warning { color: var(--ops-geist-amber); background: #fffbeb; }
+.ops-geist-console .vue-status.danger { color: var(--ops-geist-red); background: #fef2f2; }
+
+.vue-loading {
+    min-height: 320px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    color: var(--ops-muted);
+    background: var(--ops-surface);
+    border: 1px solid var(--ops-border);
+    border-radius: var(--ops-radius);
+}
+
+.vue-topbar {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    align-items: flex-start;
+    background: var(--ops-surface);
+    border: 1px solid var(--ops-border);
+    border-radius: var(--ops-radius);
+    padding: 14px 16px;
+    box-shadow: var(--ops-shadow);
+}
+
+.vue-title {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 760;
+}
+
+.vue-subtitle {
+    margin: 3px 0 0;
+    color: var(--ops-muted);
+}
+
+.vue-user-line {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin-top: 9px;
+    color: #475569;
+    font-weight: 650;
+}
+
+.vue-avatar {
+    width: 24px;
+    height: 24px;
+    display: inline-grid;
+    place-items: center;
+    border-radius: 50%;
+    background: #dbeafe;
+    color: var(--ops-primary);
+    font-size: 12px;
+    font-weight: 800;
+}
+
+.vue-role-pill,
+.vue-panel-count,
+.vue-tab em {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 999px;
+    background: #f1f5f9;
+    color: #475569;
+    font-size: 12px;
+    font-style: normal;
+    font-weight: 750;
+    line-height: 1;
+    padding: 5px 8px;
+}
+
+.vue-topbar-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.vue-topbar-actions .btn {
+    min-height: 36px;
+    padding: 6px 10px !important;
+}
+
+.vue-topbar-actions .btn i,
+.vue-tab i,
+.vue-panel-title i {
+    width: 16px;
+    text-align: center;
+}
+
+.vue-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 0;
+    background: var(--ops-surface);
+    border: 1px solid var(--ops-border);
+    border-radius: var(--ops-radius);
+    padding: 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.vue-tab-group {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 3px 10px 4px;
+    border-inline-start: 1px solid var(--ops-border);
+}
+
+.vue-tab-group:first-child { border-inline-start: 0; }
+
+.vue-tab-group-label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 22px;
+    color: var(--ops-muted);
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.vue-tab-group-label i {
+    width: 14px;
+    color: var(--ops-primary);
+    text-align: center;
+}
+
+.vue-tab-group-label small {
+    color: var(--ops-muted);
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+.vue-tab-group-items {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 3px;
+}
+
+.vue-tabs::-webkit-scrollbar {
+    display: none;
+}
+
+.vue-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 36px;
+    border: 0;
+    background: transparent;
+    color: var(--ops-muted);
+    border-radius: var(--ops-radius-sm);
+    padding: 7px 11px;
+    font-weight: 700;
+    text-decoration: none;
+    flex: 0 0 auto;
+}
+
+.vue-tab.active,
+.vue-tab:hover {
+    background: #eff6ff;
+    color: var(--ops-primary);
+    text-decoration: none;
+}
+
+.vue-tab i {
+    font-size: 13px;
+}
+
+.vue-tab.active em {
+    background: #dbeafe;
+    color: var(--ops-primary);
+}
+
+.vue-stat-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.vue-stat-card {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    background: var(--ops-surface);
+    border: 1px solid var(--ops-border);
+    border-radius: var(--ops-radius);
+    padding: 14px;
+    box-shadow: var(--ops-shadow);
+}
+
+.vue-stat-icon,
+.vue-host-avatar {
+    width: 36px;
+    height: 36px;
+    display: grid;
+    place-items: center;
+    border-radius: var(--ops-radius);
+    background: #eff6ff;
+    color: var(--ops-primary);
+    flex: 0 0 auto;
+}
+
+.vue-stat-icon.info {
+    background: #ecfeff;
+    color: var(--ops-info);
+}
+
+.vue-stat-icon.success {
+    background: #dcfce7;
+    color: var(--ops-success);
+}
+
+.vue-stat-icon.danger {
+    background: #fee2e2;
+    color: var(--ops-danger);
+}
+
+.vue-stat-label {
+    color: var(--ops-muted);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.vue-stat-value {
+    margin-top: 4px;
+    font-size: 25px;
+    font-weight: 800;
+    line-height: 1;
+}
+
+.vue-stat-note {
+    margin-top: 6px;
+    color: var(--ops-muted);
+    font-size: 12px;
+}
+
+.vue-grid {
+    display: grid;
+    grid-template-columns: 1.3fr 1fr;
+    gap: 14px;
+    align-items: start;
+}
+
+.vue-panel {
+    background: var(--ops-surface);
+    border: 1px solid var(--ops-border);
+    border-radius: var(--ops-radius);
+    overflow: hidden;
+    box-shadow: var(--ops-shadow);
+}
+
+.vue-panel-header {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    align-items: center;
+    padding: 10px 14px;
+    background: var(--ops-surface-soft);
+    border-bottom: 1px solid var(--ops-border);
+}
+
+.vue-panel-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font-size: 15px;
+    font-weight: 760;
+}
+
+.vue-panel-title i {
+    color: var(--ops-primary);
+}
+
+.vue-filter-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: flex-end;
+}
+
+.vue-filter-row .form-control {
+    width: auto;
+    min-width: 150px;
+}
+
+.vue-audit-filter {
+    justify-content: flex-start;
+}
+
+.vue-audit-detail {
+    white-space: pre-wrap;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+}
+
+.vue-audit-row {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.vue-approval-actions {
+    display: grid;
+    grid-template-columns: minmax(180px, 1fr) auto auto;
+    gap: 8px;
+    align-items: center;
+    margin-top: 8px;
+    max-width: 620px;
+}
+
+.vue-approval-actions .btn {
+    min-width: 64px;
+}
+
+.vue-panel-body {
+    padding: 14px;
+}
+
+.vue-host-list,
+.vue-command-list {
+    display: grid;
+    gap: 8px;
+}
+
+.vue-host-row,
+.vue-command-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 12px;
+    align-items: center;
+    border: 1px solid var(--ops-border);
+    border-radius: var(--ops-radius-sm);
+    padding: 10px 12px;
+    background: #fff;
+}
+
+.vue-host-row:hover,
+.vue-command-row:hover,
+.vue-host-card:hover {
+    border-color: #bfdbfe;
+    background: #f8fafc;
+}
+
+.vue-row-main {
+    min-width: 0;
+}
+
+.vue-row-title {
+    font-weight: 750;
+}
+
+.vue-row-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    color: var(--ops-muted);
+    font-size: 12px;
+    margin: 2px 0 6px;
+}
+
+.vue-row-note {
+    color: #475569;
+    font-size: 12px;
+    margin-top: 6px;
+}
+
+.vue-row-main code {
+    display: inline-block;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    word-break: break-all;
+}
+
+.vue-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    border-radius: 999px;
+    padding: 4px 8px;
+    font-size: 12px;
+    font-weight: 750;
+    background: #f1f5f9;
+    color: #475569;
+    white-space: nowrap;
+}
+
+.vue-status.success,
+.vue-status.executed {
+    background: #dcfce7;
+    color: #166534;
+}
+
+.vue-status.failed,
+.vue-status.blocked,
+.vue-status.rejected {
+    background: #fee2e2;
+    color: #991b1b;
+}
+
+.vue-status.running,
+.vue-status.pending {
+    background: #dbeafe;
+    color: #1d4ed8;
+}
+
+.vue-status.partial,
+.vue-status.approved {
+    background: #fef3c7;
+    color: #92400e;
+}
+
+.vue-status.rolled_back {
+    background: #ede9fe;
+    color: #6d28d9;
+}
+
+.vue-metric-mini {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    color: var(--ops-muted);
+    font-size: 12px;
+    margin-top: 4px;
+}
+
+.vue-progress-line {
+    height: 7px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: #e2e8f0;
+    margin-top: 8px;
+}
+
+.vue-progress-line span {
+    display: block;
+    height: 100%;
+    min-width: 0;
+    border-radius: inherit;
+    background: var(--ops-primary);
+}
+
+.vue-progress-line span.success {
+    background: var(--ops-success);
+}
+
+.vue-progress-line span.warning {
+    background: var(--ops-warning);
+}
+
+.vue-progress-line span.danger {
+    background: var(--ops-danger);
+}
+
+.vue-progress-line span.muted {
+    background: var(--ops-border-strong);
+}
+
+.vue-host-card-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.vue-host-card {
+    display: grid;
+    gap: 10px;
+    border: 1px solid var(--ops-border);
+    border-radius: var(--ops-radius);
+    background: #fff;
+    padding: 12px;
+}
+
+.vue-host-card-head {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--ops-border);
+}
+
+.vue-host-kv,
+.vue-host-meter > div:first-child {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    color: var(--ops-muted);
+    font-size: 12px;
+}
+
+.vue-host-kv strong,
+.vue-host-meter strong {
+    color: var(--ops-text);
+    font-weight: 750;
+    text-align: right;
+    word-break: break-word;
+}
+
+.vue-card-action {
+    justify-content: center;
+    margin-top: 2px;
+}
+
+.vue-form-grid {
+    display: grid;
+    gap: 10px;
+}
+
+.vue-form-grid .btn {
+    min-height: 38px;
+}
+
+.vue-form-grid select[multiple] {
+    min-height: 132px;
+}
+
+.vue-metric-summary {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.vue-metric-summary > div {
+    border: 1px solid var(--ops-border);
+    border-radius: var(--ops-radius-sm);
+    padding: 10px;
+    background: #f8fafc;
+}
+
+.vue-metric-summary span {
+    color: var(--ops-muted);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.vue-metric-summary strong {
+    display: block;
+    margin-top: 4px;
+    font-size: 20px;
+}
+
+.vue-chart-wrap {
+    margin-top: 12px;
+    overflow-x: auto;
+}
+
+.vue-metric-chart {
+    width: 100%;
+    min-width: 620px;
+    height: 240px;
+    display: block;
+    border: 1px solid var(--ops-border);
+    border-radius: var(--ops-radius-sm);
+    background: #ffffff;
+}
+
+.vue-empty {
+    color: var(--ops-muted);
+    text-align: center;
+    padding: 28px;
+}
+
+.vue-error {
+    background: #fee2e2;
+    color: #991b1b;
+    border: 1px solid #fecaca;
+    border-radius: var(--ops-radius);
+    padding: 10px 12px;
+}
+
+@media (max-width: 1200px) {
+    .vue-stat-grid,
+    .vue-host-card-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 992px) {
+    .vue-grid,
+    .vue-host-card-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .vue-stat-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 768px) {
+    .devops-vue-shell {
+        gap: 12px;
+    }
+
+    .vue-topbar {
+        display: grid;
+        align-items: start;
+        padding: 12px;
+    }
+
+    .vue-title {
+        font-size: 18px;
+    }
+
+    .vue-subtitle {
+        font-size: 12px;
+    }
+
+    .vue-user-line {
+        margin-top: 7px;
+        font-size: 13px;
+    }
+
+    .vue-topbar-actions {
+        justify-content: flex-start;
+        flex: 1 1 auto;
+    }
+
+    .vue-topbar-actions .btn {
+        min-height: 34px;
+        padding: 6px 9px !important;
+        font-size: 13px;
+    }
+
+    .vue-tabs {
+        padding: 6px;
+        scroll-snap-type: x proximity;
+    }
+
+    .vue-tab-group {
+        flex: 1 1 100%;
+        padding: 4px 0;
+        border-inline-start: 0;
+        border-block-start: 1px solid var(--ops-border);
+    }
+
+    .vue-tab-group:first-child { border-block-start: 0; }
+    .vue-tab-group-label { padding-inline: 4px; }
+    .vue-tab-group-items { overflow-x: auto; scrollbar-width: none; }
+    .vue-tab-group-items::-webkit-scrollbar { display: none; }
+
+    .vue-tab {
+        flex: 0 0 auto;
+        justify-content: center;
+        min-height: 34px;
+        padding: 6px 10px;
+        scroll-snap-align: start;
+    }
+
+    .vue-stat-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+    .vue-command-row,
+    .vue-host-row {
+        grid-template-columns: 1fr;
+    }
+
+    .vue-stat-card {
+        padding: 12px;
+        gap: 8px;
+    }
+
+    .vue-stat-icon {
+        width: 32px;
+        height: 32px;
+    }
+
+    .vue-stat-value {
+        font-size: 23px;
+    }
+
+    .vue-stat-note {
+        display: none;
+    }
+
+    .vue-panel-header {
+        padding: 10px 12px;
+    }
+
+    .vue-panel-body {
+        padding: 12px;
+    }
+
+    .vue-status {
+        width: max-content;
+    }
+
+    .vue-metric-summary {
+        grid-template-columns: 1fr;
+    }
+
+    .vue-filter-row {
+        width: auto;
+        justify-content: flex-start;
+        flex: 1 1 auto;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .vue-panel-header {
+        display: grid;
+        align-items: start;
+    }
+
+    .vue-filter-row .form-control {
+        width: 100%;
+        min-width: 0;
+    }
+
+    .vue-metric-chart {
+        min-width: 100%;
+    }
+}
+
+@media (max-width: 430px) {
+    .vue-topbar {
+        display: grid;
+        gap: 10px;
+    }
+
+    .vue-topbar-actions {
+        justify-content: flex-start;
+    }
+
+    .vue-topbar-actions .btn {
+        flex: 0 0 auto;
+    }
+}
+
+/* The bright workbench is deliberately scoped so legacy DevOps views keep their current shell. */
+.ops-bright-workbench {
+    min-width: 0;
+    background: var(--ops-workbench-canvas);
+    --ops-workbench-canvas: #f4f7fa;
+    --ops-workbench-surface: #ffffff;
+    --ops-workbench-line: #dbe3ec;
+    --ops-workbench-text: #17212b;
+    --ops-workbench-muted: #64748b;
+    --ops-workbench-primary: #1769e0;
+    --ops-workbench-soft: #f8fafc;
+}
+
+.ops-bright-workbench .devops-vue-shell,
+.ops-bright-workbench.devops-vue-shell {
+    min-width: 0;
+    color: var(--ops-workbench-text);
+}
+
+body.ops-console .ops-bright-workbench,
+body.ops-console .ops-bright-workbench .vue-user-line { color: var(--ops-workbench-text); }
+body.ops-console .ops-bright-workbench .vue-topbar,
+body.ops-console .ops-bright-workbench .vue-tabs,
+body.ops-console .ops-bright-workbench .vue-panel,
+body.ops-console .ops-bright-workbench .vue-stat-card,
+body.ops-console .ops-bright-workbench .vue-loading {
+    background: var(--ops-workbench-surface);
+    border-color: var(--ops-workbench-line);
+    box-shadow: none;
+}
+
+body.ops-console .ops-bright-workbench .vue-topbar { border-inline-start-color: var(--ops-workbench-primary); }
+body.ops-console .ops-bright-workbench .vue-tab.active,
+body.ops-console .ops-bright-workbench .vue-tab:hover { background: #edf5ff; color: var(--ops-workbench-primary); }
+.ops-bright-workbench .vue-panel-header { background: var(--ops-workbench-soft); border-color: var(--ops-workbench-line); }
+.ops-bright-workbench .vue-panel-title i { color: var(--ops-workbench-primary); }
+.ops-bright-workbench .vue-stat-card { min-width: 0; padding: 13px; }
+.ops-bright-workbench .vue-stat-note { color: var(--ops-workbench-muted); }
+
+.ops-bright-workbench .ops-workbench-dashboard {
+    display: grid;
+    gap: 14px;
+    min-width: 0;
+}
+
+.ops-bright-workbench .ops-workbench-stats { gap: 10px; }
+
+.ops-bright-workbench .ops-workbench-queues {
+    display: grid;
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+    gap: 14px;
+    align-items: start;
+    min-width: 0;
+}
+
+.ops-bright-workbench .ops-work-queue { display: grid; gap: 8px; }
+
+.ops-bright-workbench .ops-work-item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 12px;
+    align-items: center;
+    min-width: 0;
+    padding: 9px 10px 9px 13px;
+    border: 1px solid var(--ops-workbench-line);
+    border-inline-start: 4px solid #94a3b8;
+    border-radius: var(--ops-radius-sm);
+    background: #ffffff;
+}
+
+.ops-bright-workbench .ops-rail-failed { border-inline-start-color: #dc2626; }
+.ops-bright-workbench .ops-rail-pending { border-inline-start-color: #d97706; }
+.ops-bright-workbench .ops-rail-running { border-inline-start-color: #1769e0; }
+.ops-bright-workbench .ops-work-item-main { min-width: 0; }
+.ops-bright-workbench .ops-work-item-type { color: var(--ops-workbench-muted); font-size: 11px; font-weight: 750; }
+.ops-bright-workbench .ops-work-item .vue-row-title { overflow-wrap: anywhere; }
+.ops-bright-workbench .ops-work-item .vue-row-meta { margin-bottom: 0; }
+.ops-bright-workbench .ops-host-health-panel { min-width: 0; }
+
+.ops-bright-workbench .ops-table-scroll {
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+.ops-bright-workbench .ops-host-health-table { width: 100%; min-width: 650px; border-collapse: collapse; }
+.ops-bright-workbench .ops-host-health-table th,
+.ops-bright-workbench .ops-host-health-table td {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--ops-workbench-line);
+    text-align: left;
+    white-space: nowrap;
+}
+.ops-bright-workbench .ops-host-health-table th { color: var(--ops-workbench-muted); font-size: 12px; font-weight: 750; background: var(--ops-workbench-soft); }
+.ops-bright-workbench .ops-host-health-table tbody tr:last-child td { border-bottom: 0; }
+
+@media (max-width: 768px) {
+    .ops-bright-workbench .ops-workbench-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .ops-bright-workbench .ops-workbench-queues { grid-template-columns: minmax(0, 1fr); }
+    .ops-bright-workbench .ops-work-item { grid-template-columns: minmax(0, 1fr); gap: 7px; }
+    .ops-bright-workbench .ops-work-item .vue-status { justify-self: start; }
+}
+.ops-readiness-grid { display: grid; gap: 8px; }
+.ops-readiness-grid .vue-command-row { align-items: center; }
+.vue-grid-span-2 { grid-column: 1 / -1; }
+
+/* Read-only incident command center: safe aggregate signal, bounded timelines. */
+.ops-command-center { display: grid; gap: 10px; min-width: 0; }
+.ops-command-center-heading {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 16px;
+    padding: 13px 14px; border: 1px solid var(--ops-geist-line); border-radius: 6px;
+    background: var(--ops-geist-surface);
+}
+.ops-command-center-kicker { color: var(--ops-geist-muted); font-size: 11px; font-weight: 750; }
+.ops-command-center-heading h2 { margin: 2px 0 3px; color: var(--ops-geist-text); font-size: 16px; font-weight: 700; }
+.ops-command-center-heading p { margin: 0; color: var(--ops-geist-muted); font-size: 12px; }
+.ops-command-center-risk { flex: 0 0 auto; }
+.ops-command-center-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.ops-command-center-actions .vue-row-meta { white-space: nowrap; }
+.ops-command-center-counts { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 8px; min-width: 0; }
+.ops-command-center-count {
+    display: grid; gap: 4px; min-width: 0; padding: 10px; border: 1px solid var(--ops-geist-line);
+    border-radius: 5px; background: var(--ops-geist-surface);
+}
+.ops-command-center-count span { color: var(--ops-geist-muted); font-size: 11px; font-weight: 650; overflow-wrap: anywhere; }
+.ops-command-center-count strong { color: var(--ops-geist-text); font-size: 20px; line-height: 1; }
+.ops-command-center-count.is-danger { border-color: #fecaca; background: #fffafa; }
+.ops-command-center-count.is-danger strong { color: var(--ops-geist-red); }
+.ops-command-center-count.is-warning { border-color: #fde68a; background: #fffdf7; }
+.ops-command-center-count.is-warning strong { color: var(--ops-geist-amber); }
+.ops-command-center-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); gap: 10px; min-width: 0; }
+.ops-command-timeline, .ops-command-actions { display: grid; gap: 0; }
+.ops-command-timeline-item {
+    display: grid; grid-template-columns: 15px minmax(0, 1fr); gap: 9px; min-width: 0;
+    padding: 9px 0; border-bottom: 1px solid var(--ops-geist-line);
+}
+.ops-command-timeline-item:last-child { border-bottom: 0; }
+.ops-command-timeline-dot { width: 8px; height: 8px; margin-top: 5px; border-radius: 50%; background: #a3a3a3; }
+.ops-command-timeline-dot.critical, .ops-command-timeline-dot.failed { background: var(--ops-geist-red); }
+.ops-command-timeline-dot.high, .ops-command-timeline-dot.warning, .ops-command-timeline-dot.pending { background: var(--ops-geist-amber); }
+.ops-command-timeline-dot.success, .ops-command-timeline-dot.resolved, .ops-command-timeline-dot.completed { background: var(--ops-geist-green); }
+.ops-command-timeline-dot.running, .ops-command-timeline-dot.processing { background: var(--ops-geist-blue); }
+.ops-command-action {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center;
+    padding: 9px 0; border-bottom: 1px solid var(--ops-geist-line);
+}
+.ops-command-action:last-child { border-bottom: 0; }
+.ops-command-action.is-overdue { border-inline-start: 3px solid var(--ops-geist-red); padding-inline-start: 8px; }
+.ops-command-action-main { min-width: 0; }
+.ops-command-action-main .vue-row-title { overflow-wrap: anywhere; }
+.ops-command-action-status { display: grid; justify-items: end; gap: 4px; }
+.ops-command-priority { color: var(--ops-geist-muted); font-size: 11px; font-weight: 650; }
+.ops-command-action-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.ops-command-action-summary div { display: grid; gap: 4px; padding: 10px; border: 1px solid var(--ops-geist-line); border-radius: 5px; }
+.ops-command-action-summary span { color: var(--ops-geist-muted); font-size: 11px; font-weight: 650; }
+.ops-command-action-summary strong { color: var(--ops-geist-text); font-size: 18px; line-height: 1; }
+@media (max-width: 760px) {
+    .vue-grid-span-2 { grid-column: auto; }
+    .ops-readiness-grid .vue-command-row { align-items: flex-start; flex-direction: column; }
+    .ops-command-center-heading { flex-direction: column; }
+    .ops-command-center-actions { width: 100%; justify-content: flex-start; }
+    .ops-command-center-counts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .ops-command-center-grid { grid-template-columns: minmax(0, 1fr); }
+    .ops-command-action { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+    .ops-command-action-status { justify-items: start; grid-auto-flow: column; justify-content: start; align-items: center; }
+    .ops-command-action-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* P0 event loop workspace: one compact read-only view over existing signals. */
+.ops-incident-hub { display: grid; gap: 10px; min-width: 0; }
+.ops-incident-hub-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 13px 14px; border: 1px solid var(--ops-geist-line); border-radius: 6px; background: var(--ops-geist-surface); }
+.ops-incident-hub-heading h2 { margin: 2px 0 3px; color: var(--ops-geist-text); font-size: 16px; font-weight: 700; }
+.ops-incident-hub-heading p { margin: 0; color: var(--ops-geist-muted); font-size: 12px; }
+.ops-incident-hub-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.ops-incident-hub-stat { display: grid; gap: 4px; padding: 10px; border: 1px solid var(--ops-geist-line); border-radius: 5px; background: var(--ops-geist-surface); }
+.ops-incident-hub-stat span, .ops-incident-hub-stat small { color: var(--ops-geist-muted); font-size: 11px; font-weight: 650; }
+.ops-incident-hub-stat strong { color: var(--ops-geist-text); font-size: 22px; line-height: 1; }
+.ops-incident-hub-stat.is-danger { border-color: #fecaca; background: #fffafa; }
+.ops-incident-hub-stat.is-danger strong { color: var(--ops-geist-red); }
+.ops-incident-hub-stat.is-warning { border-color: #fde68a; background: #fffdf7; }
+.ops-incident-hub-stat.is-warning strong { color: var(--ops-geist-amber); }
+.ops-incident-hub-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); gap: 10px; }
+.ops-incident-signal-list, .ops-incident-next-list, .ops-incident-notification-list { display: grid; gap: 0; }
+.ops-incident-signal, .ops-incident-next, .ops-incident-notification { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 9px 0; border-bottom: 1px solid var(--ops-geist-line); }
+.ops-incident-signal:last-child, .ops-incident-next:last-child, .ops-incident-notification:last-child { border-bottom: 0; }
+.ops-incident-signal-icon { width: 26px; height: 26px; flex: 0 0 26px; display: grid; place-items: center; border-radius: 5px; background: #f5f5f5; color: var(--ops-geist-muted); font-size: 12px; }
+.ops-incident-signal-icon.critical { background: #fef2f2; color: var(--ops-geist-red); }
+.ops-incident-signal-icon.warning, .ops-incident-signal-icon.pending { background: #fffbeb; color: var(--ops-geist-amber); }
+.ops-incident-signal-main, .ops-incident-next > div { min-width: 0; flex: 1 1 auto; }
+.ops-incident-signal .vue-status { flex: 0 0 auto; }
+.ops-incident-next-index { width: 22px; height: 22px; display: grid; place-items: center; border: 1px solid var(--ops-geist-line-strong); border-radius: 4px; color: var(--ops-geist-muted); font-size: 11px; font-weight: 700; }
+.ops-incident-next-arrow { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 4px; background: #eef6ff; color: var(--ops-geist-blue); font-size: 11px; }
+.ops-incident-next-arrow.critical { background: #fef2f2; color: var(--ops-geist-red); }
+.ops-incident-next-arrow.warning, .ops-incident-next-arrow.pending { background: #fffbeb; color: var(--ops-geist-amber); }
+.ops-incident-notification { justify-content: space-between; }
+.ops-incident-notification > div { min-width: 0; }
+@media (max-width: 760px) {
+    .ops-incident-hub-heading { flex-direction: column; }
+    .ops-incident-hub-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .ops-incident-hub-grid { grid-template-columns: minmax(0, 1fr); }
+}
+.ops-special-directory-warning { margin-bottom: 1rem; color: #b42318; }
+.ops-work-item-link { color: inherit; text-decoration: none; }
+.ops-work-item-link:hover .vue-row-title { text-decoration: underline; }

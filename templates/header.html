@@ -1,0 +1,159 @@
+{% load static %}
+
+<nav class="navbar navbar-light navbar-custom app-sidebar" aria-label="主导航">
+    <div class="sidebar-inner">
+        <a class="navbar-brand" href="{% url 'index' %}">
+            <i class="fas fa-server"></i>
+            <span>Linux监控系统</span>
+        </a>
+
+        <div class="sidebar-section">
+            <div class="sidebar-label">工作区</div>
+            <ul class="navbar-nav sidebar-nav">
+                <li class="nav-item sidebar-nav-group">
+                    <div class="sidebar-parent-row">
+                        <a class="nav-link sidebar-parent-link" href="{% url 'asset_management' %}">
+                            <i class="fas fa-boxes-stacked" aria-hidden="true"></i><span>资产管理</span>
+                        </a>
+                        <button class="sidebar-disclosure" type="button" aria-label="展开资产管理"
+                                aria-expanded="false" aria-controls="sidebar-assets-subnav">
+                            <i class="fas fa-chevron-down" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                    <ul class="sidebar-subnav" id="sidebar-assets-subnav">
+                        <li>
+                            <a class="nav-link sidebar-subnav-link" href="{% url 'linux' %}">
+                                <i class="fas fa-desktop"></i><span>本地资产</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a class="nav-link sidebar-subnav-link" href="{% url 'linux_detail' %}">
+                                <i class="fas fa-list"></i><span>资产列表</span>
+                            </a>
+                        </li>
+                    </ul>
+                </li>
+                <li class="nav-item sidebar-nav-group">
+                    <div class="sidebar-parent-row">
+                        <a class="nav-link sidebar-parent-link" href="{% url 'password:credential_management' %}">
+                            <i class="fas fa-key" aria-hidden="true"></i><span>凭据管理</span>
+                        </a>
+                        <button class="sidebar-disclosure" type="button" aria-label="展开凭据管理"
+                                aria-expanded="false" aria-controls="sidebar-credentials-subnav">
+                            <i class="fas fa-chevron-down" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                    <ul class="sidebar-subnav" id="sidebar-credentials-subnav">
+                        <li>
+                            <a class="nav-link sidebar-subnav-link" href="{% url 'password:password_manage' %}">
+                                <i class="fas fa-list"></i><span>凭据列表</span>
+                            </a>
+                        </li>
+                    </ul>
+                </li>
+                <li class="nav-item sidebar-nav-group">
+                    <div class="sidebar-parent-row">
+                        <a class="nav-link sidebar-parent-link" href="/monitor/manage/">
+                            <i class="fas fa-chart-line" aria-hidden="true"></i><span>监控管理</span>
+                        </a>
+                        <button class="sidebar-disclosure" type="button" aria-label="展开监控管理"
+                                aria-expanded="false" aria-controls="sidebar-monitor-subnav">
+                            <i class="fas fa-chevron-down" aria-hidden="true"></i>
+                        </button>
+                    </div>
+                    <ul class="sidebar-subnav" id="sidebar-monitor-subnav">
+                        <li>
+                            <a class="nav-link sidebar-subnav-link" href="/monitor/manage/">
+                                <i class="fas fa-tachometer-alt"></i><span>监控管理</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a class="nav-link sidebar-subnav-link" href="/monitor/prometheus/">
+                                <i class="fas fa-plug"></i><span>监控对接</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a class="nav-link sidebar-subnav-link" href="/monitor/query/">
+                                <i class="fas fa-search"></i><span>指标查询</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a class="nav-link sidebar-subnav-link" href="/monitor/dashboard/">
+                                <i class="fas fa-chart-area"></i><span>监控看板</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a class="nav-link sidebar-subnav-link" href="/monitor/">
+                                <i class="fas fa-sliders-h"></i><span>告警设置</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a class="nav-link sidebar-subnav-link" href="/monitor/notifications/">
+                                <i class="fas fa-bell"></i><span>告警通知</span>
+                            </a>
+                        </li>
+                        <li>
+                            <a class="nav-link sidebar-subnav-link" href="/monitor/notifications/list/">
+                                <i class="fas fa-list-alt"></i><span>告警列表</span>
+                            </a>
+                        </li>
+                    </ul>
+                </li>
+                <li class="nav-item sidebar-nav-group">
+                    <div class="sidebar-parent-row"><a class="nav-link sidebar-parent-link" href="{% url 'devops:dashboard' %}"><i class="fas fa-tools" aria-hidden="true"></i><span>DevOps</span></a><button class="sidebar-disclosure" type="button" aria-label="展开 DevOps" aria-expanded="false" aria-controls="sidebar-devops-subnav"><i class="fas fa-chevron-down" aria-hidden="true"></i></button></div>
+                    <ul class="sidebar-subnav" id="sidebar-devops-subnav">
+                        {% if devops_navigation.can_view_command or devops_navigation.can_view_task or devops_navigation.can_view_file %}
+                        <li class="sidebar-subnav-heading"><span>执行中心</span></li>
+                        {% if devops_navigation.can_view_command %}<li><a class="nav-link sidebar-subnav-link" href="{% url 'devops:command_center' %}"><i class="fas fa-terminal"></i><span>命令执行</span></a></li>{% endif %}
+                        {% if devops_navigation.can_view_task %}<li><a class="nav-link sidebar-subnav-link" href="{% url 'devops:batch_tasks' %}"><i class="fas fa-layer-group"></i><span>批量任务</span></a></li>{% endif %}
+                        {% if devops_navigation.can_view_file %}<li><a class="nav-link sidebar-subnav-link" href="{% url 'devops:file_distributions' %}"><i class="fas fa-file-arrow-up"></i><span>文件分发</span></a></li>{% endif %}
+                        {% endif %}
+                        {% if devops_navigation.can_view_deployment or devops_navigation.can_view_cluster %}
+                        <li class="sidebar-subnav-heading"><span>发布交付</span></li>
+                        {% if devops_navigation.can_view_deployment %}<li><a class="nav-link sidebar-subnav-link" href="{% url 'devops:deployments' %}"><i class="fas fa-rocket"></i><span>发布部署</span></a></li>{% endif %}
+                        {% if devops_navigation.can_view_cluster %}
+                        <li><a class="nav-link sidebar-subnav-link" href="{% url 'devops:prometheus_rules' %}"><i class="fas fa-code-branch"></i><span>PrometheusRule</span></a></li>
+                        <li><a class="nav-link sidebar-subnav-link" href="{% url 'devops:clusters' %}"><i class="fas fa-cubes"></i><span>K8s 集群管理</span></a></li>
+                        <li><a class="nav-link sidebar-subnav-link" href="{% url 'devops:cluster_list' %}"><i class="fas fa-list"></i><span>K8s集群列表</span></a></li>
+                        {% if devops_navigation.can_manage_cluster %}<li><a class="nav-link sidebar-subnav-link" href="{% url 'devops:cluster_connect' %}"><i class="fas fa-plug"></i><span>K8s集群连接</span></a></li>{% endif %}
+                        {% if devops_navigation.can_manage_k8s_service_discovery %}<li><a class="nav-link sidebar-subnav-link" href="{% url 'devops:k8s_service_discovery' %}"><i class="fas fa-project-diagram"></i><span>K8s服务发现</span></a></li>{% endif %}
+                        {% endif %}
+                        {% endif %}
+                        <li class="sidebar-subnav-heading"><span>运维治理</span></li>
+                        <li><a class="nav-link sidebar-subnav-link" href="{% url 'devops:dashboard' %}"><i class="fas fa-gauge-high"></i><span>工作台概览</span></a></li>
+                        {% if devops_navigation.can_view_service %}<li><a class="nav-link sidebar-subnav-link" href="{% url 'devops:service_topology' %}"><i class="fas fa-sitemap"></i><span>服务治理</span></a></li>{% endif %}
+                        {% if devops_navigation.can_view_alert %}<li><a class="nav-link sidebar-subnav-link" href="{% url 'devops:incidents_page' %}"><i class="fas fa-triangle-exclamation"></i><span>事件处置</span></a></li>{% endif %}
+                        {% if devops_navigation.can_view_audit %}<li><a class="nav-link sidebar-subnav-link" href="{% url 'devops:audit_logs' %}"><i class="fas fa-clipboard-list"></i><span>审计日志</span></a></li>{% endif %}
+                    </ul>
+                </li>
+                <li class="nav-item sidebar-nav-group">
+                    <div class="sidebar-parent-row"><a class="nav-link sidebar-parent-link" href="{% url 'aiops:dashboard' %}#analysis"><i class="fas fa-chart-line" aria-hidden="true"></i><span>AIOps 运维分析</span></a><button class="sidebar-disclosure" type="button" aria-label="展开 AIOps 运维分析" aria-expanded="false" aria-controls="sidebar-aiops-analysis-subnav"><i class="fas fa-chevron-down" aria-hidden="true"></i></button></div>
+                    <ul class="sidebar-subnav" id="sidebar-aiops-analysis-subnav">
+                        <li><a class="nav-link sidebar-subnav-link" href="{% url 'aiops:dashboard' %}"><i class="fas fa-gauge-high"></i><span>分析工作台</span></a></li>
+                        <li><a class="nav-link sidebar-subnav-link" href="{% url 'aiops:dashboard' %}#analysis"><i class="fas fa-wave-square"></i><span>异常与关联</span></a></li>
+                    </ul>
+                </li>
+                <li class="nav-item"><a class="nav-link" href="{% url 'aiops:knowledge_base' %}"><i class="fas fa-book" aria-hidden="true"></i><span>知识库</span></a></li>
+            </ul>
+        </div>
+
+        <div class="sidebar-section sidebar-account">
+            {% if request.session.is_login %}
+                <div class="sidebar-user">
+                    <i class="fas fa-user-circle"></i>
+                    <span>{{ request.session.user_name }}</span>
+                </div>
+                <a class="nav-link sidebar-logout" href="{% url 'userprofile:logout' %}">
+                    <i class="fas fa-sign-out-alt"></i><span>退出登录</span>
+                </a>
+            {% else %}
+                <a class="nav-link" href="{% url 'userprofile:login' %}">
+                    <i class="fas fa-sign-in-alt"></i><span>登录</span>
+                </a>
+                <a class="nav-link" href="{% url 'userprofile:register' %}">
+                    <i class="fas fa-user-plus"></i><span>注册</span>
+                </a>
+            {% endif %}
+        </div>
+    </div>
+</nav>

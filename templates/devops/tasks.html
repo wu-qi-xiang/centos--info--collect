@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+
+{% block title %}批量任务 - DevOps平台{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 ops-legacy-operation ops-task-page">
+    <h1 class="h3 mb-3">批量任务</h1>
+    {% include "devops/_nav.html" %}
+    <div class="card mb-3 ops-legacy-card ops-critical-action"><div class="card-body">
+        <div class="alert alert-info py-2">批量任务提交后会在后台执行，可进入详情查看逐主机结果。</div>
+        <form method="post">
+            {% csrf_token %}
+            <div class="mb-3"><label class="form-label">任务名称</label>{{ form.name }}</div>
+            <div class="mb-3"><label class="form-label">目标主机</label>{{ form.hosts }}</div>
+            <div class="mb-3"><label class="form-label">命令</label>{{ form.command }}</div>
+            <button class="btn btn-danger" type="submit">执行批量任务</button>
+        </form>
+    </div></div>
+    <div class="card ops-legacy-card ops-legacy-records"><div class="card-header d-flex justify-content-between align-items-center"><span>任务记录</span><form method="get" class="d-flex gap-2 align-items-center"><label class="mb-0 text-muted" for="task-status">状态</label><select id="task-status" name="status" class="form-select form-select-sm" onchange="this.form.submit()"><option value="">全部</option>{% for value,label in status_choices %}<option value="{{ value }}"{% if status_filter == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select><noscript><button class="btn btn-sm btn-outline-secondary" type="submit">筛选</button></noscript></form></div><div class="card-body table-responsive ops-legacy-table-wrap">
+        <table class="table">
+            <tr><th>时间</th><th>名称</th><th>状态</th><th>进度</th><th>摘要</th><th>命令</th><th>操作</th></tr>
+            {% for task in tasks %}
+            <tr>
+                <td>{{ task.created_at|date:"Y-m-d H:i:s" }}</td>
+                <td>{{ task.name }}</td>
+                <td>{{ task.get_status_display }}</td>
+                <td><span>{{ task.host_completed }}/{{ task.host_total }} 台主机</span><div class="progress mt-1" style="height: 6px; min-width: 90px;" aria-label="任务进度 {{ task.progress_percent }}%"><div class="progress-bar" role="progressbar" style="width: {{ task.progress_percent }}%;" aria-valuenow="{{ task.progress_percent }}" aria-valuemin="0" aria-valuemax="100"></div></div><small class="text-muted">{{ task.progress_percent }}%</small></td>
+                <td>{{ task.summary }}</td>
+                <td><code>{{ task.command|truncatechars:60 }}</code></td>
+                <td><a class="btn btn-sm btn-outline-primary" href="{% url 'devops:batch_task_detail' task.id %}">逐主机结果</a></td>
+            </tr>
+            {% empty %}<tr><td colspan="7" class="text-muted">暂无任务</td></tr>{% endfor %}
+        </table>
+        {% if task_page.has_other_pages %}<nav aria-label="任务分页"><ul class="pagination pagination-sm mb-0"><li class="page-item{% if not task_page.has_previous %} disabled{% endif %}"><a class="page-link" href="?status={{ status_filter }}&page={{ task_page.previous_page_number|default:1 }}">上一页</a></li><li class="page-item disabled"><span class="page-link">第 {{ task_page.number }} / {{ task_page.paginator.num_pages }} 页</span></li><li class="page-item{% if not task_page.has_next %} disabled{% endif %}"><a class="page-link" href="?status={{ status_filter }}&page={{ task_page.next_page_number|default:task_page.paginator.num_pages }}">下一页</a></li></ul></nav>{% endif %}
+    </div></div>
+</div>
+{% endblock %}

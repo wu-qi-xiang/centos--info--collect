@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}资产列表 - Linux监控系统{% endblock %}
+
+{% block content %}
+<input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
+
+<div class="ops-page-header">
+    <div>
+        <h1 class="ops-page-title">资产列表</h1>
+        <p class="ops-page-subtitle">集中管理主机资产、连接状态和 SSH 入口。</p>
+    </div>
+    <div class="d-flex gap-2">
+        <button class="btn btn-outline-secondary" onclick="refreshServers()"><i class="fas fa-sync-alt me-1"></i>刷新</button>
+        {% if can_manage_hosts %}
+        <a class="btn btn-primary" href="{% url 'linux_create' %}"><i class="fas fa-plus me-1"></i>新增服务器</a>
+        {% endif %}
+    </div>
+</div>
+
+<div class="ops-stat-grid mb-3">
+    <div class="ops-stat">
+        <div class="ops-stat-label">主机总数</div>
+        <div class="ops-stat-value">{{ sum|default:0 }}</div>
+    </div>
+    <div class="ops-stat">
+        <div class="ops-stat-label">在线主机</div>
+        <div class="ops-stat-value" id="onlineCount">0</div>
+    </div>
+    <div class="ops-stat">
+        <div class="ops-stat-label">离线主机</div>
+        <div class="ops-stat-value" id="offlineCount">0</div>
+    </div>
+</div>
+
+<div class="card mb-3">
+    <div class="card-body">
+        <form method="get" action="{% url 'search' %}" class="row g-2 align-items-center">
+            <div class="col-lg-10">
+                <div class="input-group">
+                    <span class="input-group-text"><i class="fas fa-search"></i></span>
+                    <input type="search" class="form-control" placeholder="搜索服务器名称、IP、主机名或应用..." name="search" value="{{ keyword|default:'' }}">
+                </div>
+            </div>
+            <div class="col-lg-2">
+                <button class="btn btn-primary w-100" type="submit">搜索</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="server-list">
+    {% for server in pages %}
+    <div class="server-row" data-server-id="{{ server.id }}">
+        <form id="delete-server-form-{{ server.id }}" method="post" action="{% url 'linux_delete' server.id %}" style="display:none;">
+            {% csrf_token %}
+        </form>
+        <div>
+            <div class="server-title">{{ server.linux_name|default:server.linux_ip }}</div>
+            <div class="server-meta">#{{ server.id }} · {{ server.linux_hostname|default:"未设置主机名" }}</div>
+        </div>
+        <div>
+            <div class="server-meta">IP 地址</div>
+            <code>{{ server.linux_ip }}</code>
+        </div>
+        <div>
+            <div class="server-meta">应用说明</div>
+            <span>{{ server.linux_app|default:"-"|truncatechars:28 }}</span>
+        </div>
+        <div class="server-actions">
+            <span class="btn btn-sm btn-outline-secondary disabled" id="status_{{ server.id }}"><span class="status-dot"></span>检测中</span>
+            {% if can_manage_hosts %}
+            <button class="btn btn-sm btn-outline-primary" onclick="testConnection('{{ server.id }}')" type="button"><i class="fas fa-wifi"></i></button>
+            {% endif %}
+            {% if can_use_webssh %}
+            <a class="btn btn-sm btn-outline-primary" href="{% url 'linux_connect' server.id %}" target="_blank"><i class="fas fa-terminal"></i></a>
+            {% endif %}
+            <a class="btn btn-sm btn-outline-primary" href="{% url 'linux_list_detail' server.id %}"><i class="fas fa-info-circle"></i></a>
+            {% if can_manage_hosts %}
+            <a class="btn btn-sm btn-outline-warning" href="{% url 'linux_update' server.id %}"><i class="fas fa-edit"></i></a>
+            <button class="btn btn-sm btn-outline-danger" onclick="confirmDelete('{{ server.id }}', '{{ server.linux_name }}')" type="button"><i class="fas fa-trash"></i></button>
+            {% endif %}
+        </div>
+    </div>
+    {% empty %}
+    <div class="card">
+        <div class="card-body text-center py-5">
+            <i class="fas fa-server fa-3x text-muted mb-3"></i>
+            <h5>暂无服务器</h5>
+            <p class="text-muted">添加第一台服务器后即可开始监控和远程管理。</p>
+            {% if can_manage_hosts %}
+            <a class="btn btn-primary" href="{% url 'linux_create' %}">新增服务器</a>
+            {% endif %}
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+{% if pages.has_other_pages %}
+<div class="pagination-zone">
+    <div class="pagination-glass">
+        <div class="text-muted small">显示 {{ pages.start_index }}-{{ pages.end_index }} / {{ pages.paginator.count }}</div>
+        <div>
+            {% if pages.has_previous %}
+            <a href="?page={{ pages.previous_page_number }}{% if keyword %}&search={{ keyword }}{% endif %}" class="page-orb"><i class="fas fa-chevron-left"></i></a>
+            {% endif %}
+            {% for page_num in pages.paginator.page_range %}
+            {% if page_num == pages.number %}
+            <span class="page-orb active">{{ page_num }}</span>
+            {% else %}
+            <a href="?page={{ page_num }}{% if keyword %}&search={{ keyword }}{% endif %}" class="page-orb">{{ page_num }}</a>
+            {% endif %}
+            {% endfor %}
+            {% if pages.has_next %}
+            <a href="?page={{ pages.next_page_number }}{% if keyword %}&search={{ keyword }}{% endif %}" class="page-orb"><i class="fas fa-chevron-right"></i></a>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endif %}
+
+<script src="{% static 'js/neo-dashboard.js' %}?v=20260622"></script>
+{% endblock %}

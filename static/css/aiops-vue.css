@@ -1,0 +1,587 @@
+.aiops-shell {
+    display: grid;
+    gap: 14px;
+    color: var(--ops-text, #0f172a);
+}
+
+body.ops-console .aiops-shell:not(.ops-geist-console) {
+    color: var(--ops-console-text);
+}
+
+body.ops-console .aiops-shell:not(.ops-geist-console) .aiops-head,
+body.ops-console .aiops-shell:not(.ops-geist-console) .aiops-panel,
+body.ops-console .aiops-shell:not(.ops-geist-console) .aiops-card,
+body.ops-console .aiops-shell:not(.ops-geist-console) .aiops-capability,
+body.ops-console .aiops-shell:not(.ops-geist-console) .aiops-row,
+body.ops-console .aiops-shell:not(.ops-geist-console) .aiops-runbook,
+body.ops-console .aiops-shell:not(.ops-geist-console) .aiops-capacity {
+    background: var(--ops-console-surface);
+    border-color: var(--ops-console-line);
+    box-shadow: none;
+}
+
+body.ops-console .aiops-shell:not(.ops-geist-console) .aiops-head { border-inline-start: 3px solid var(--ops-console-signal); }
+body.ops-console .aiops-shell:not(.ops-geist-console) .aiops-tabs { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; scrollbar-width: thin; }
+body.ops-console .aiops-shell:not(.ops-geist-console) .aiops-tab-group { background: var(--ops-console-raised); border-color: var(--ops-console-line); }
+body.ops-console .aiops-shell:not(.ops-geist-console) .aiops-tabs button { flex: 0 0 auto; background: var(--ops-console-surface); border-color: var(--ops-console-line); color: var(--ops-console-muted); }
+body.ops-console .aiops-shell:not(.ops-geist-console) .aiops-tabs button.active,
+body.ops-console .aiops-shell:not(.ops-geist-console) .aiops-tabs button:hover { background: var(--ops-console-raised); color: var(--ops-console-signal); }
+body.ops-console .aiops-shell:not(.ops-geist-console) .aiops-impact { border-color: var(--ops-console-line); border-inline-start: 3px solid var(--ops-console-attention); padding-inline-start: 10px; }
+body.ops-console .aiops-shell:not(.ops-geist-console) .aiops-impact:has(.badge-danger),
+body.ops-console .aiops-shell:not(.ops-geist-console) .aiops-impact:has(.text-danger) { border-inline-start-color: var(--ops-console-critical); }
+
+@media (max-width: 768px) {
+    .aiops-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .aiops-grid.two { grid-template-columns: minmax(0, 1fr); }
+    .aiops-head { align-items: flex-start; flex-direction: column; }
+}
+
+.aiops-head,
+.aiops-panel,
+.aiops-card {
+    background: var(--ops-surface, #fff);
+    border: 1px solid var(--ops-border, #e2e8f0);
+    border-radius: 8px;
+    box-shadow: var(--ops-shadow, 0 1px 2px rgba(15, 23, 42, .06));
+}
+
+.aiops-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px;
+}
+
+.aiops-head h1 {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 800;
+}
+
+.aiops-head p,
+.aiops-updated,
+.aiops-row span,
+.aiops-row small,
+.aiops-capability span,
+.aiops-runbook span,
+.aiops-capacity span,
+.aiops-muted {
+    color: var(--ops-muted, #64748b);
+}
+
+.aiops-tabs {
+    display: flex;
+    align-items: stretch;
+    gap: 10px;
+}
+
+.aiops-tab-group {
+    min-width: 0;
+    flex: 1 1 0;
+    padding: 8px;
+    border: 1px solid var(--ops-border, #e2e8f0);
+    border-radius: 8px;
+    background: var(--ops-surface-subtle, #f8fafc);
+}
+
+
+.aiops-tab-group-heading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 0 3px 7px;
+    color: var(--ops-text, #0f172a);
+}
+
+.aiops-tab-group-heading strong { font-size: 12px; letter-spacing: .02em; }
+.aiops-tab-group-heading span { overflow: hidden; color: var(--ops-muted, #64748b); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+
+.aiops-tab-group-items {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.aiops-tabs button {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    border: 1px solid var(--ops-border, #e2e8f0);
+    border-radius: 8px;
+    background: #fff;
+    color: var(--ops-muted, #64748b);
+    padding: 9px 12px;
+    font-weight: 700;
+}
+
+.aiops-tabs button.active,
+.aiops-tabs button:hover {
+    color: var(--ops-primary, #2563eb);
+    background: #eff6ff;
+}
+
+.aiops-kpis,
+.aiops-grid {
+    display: grid;
+    gap: 12px;
+}
+
+.aiops-kpis {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    margin-bottom: 12px;
+}
+
+.aiops-grid.two {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.aiops-wide {
+    grid-column: 1 / -1;
+}
+
+.aiops-card,
+.aiops-panel {
+    padding: 14px;
+}
+
+.aiops-card span {
+    display: block;
+    color: var(--ops-muted, #64748b);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.aiops-card strong {
+    display: block;
+    margin-top: 6px;
+    font-size: 28px;
+}
+
+.aiops-panel h2 {
+    margin: 0 0 12px;
+    font-size: 16px;
+    font-weight: 800;
+}
+
+.aiops-panel-heading {
+    display: flex;
+    align-items: start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.aiops-panel-heading h2 {
+    margin-bottom: 4px;
+}
+
+.aiops-panel-heading p {
+    margin: 0;
+    font-size: 13px;
+}
+
+.aiops-panel-actions {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.aiops-panel-actions .btn-link { padding-inline: 4px; }
+
+.aiops-release-risk-panel { grid-column: 1 / -1; }
+
+.aiops-release-risk-list { display: grid; gap: 6px; }
+
+.aiops-reliability-list { display: grid; gap: 8px; }
+.aiops-reliability-row { display: grid; grid-template-columns: minmax(170px, 1.3fr) auto minmax(120px, 1fr) auto minmax(210px, 1.4fr) auto; align-items: center; gap: 12px; padding: 11px 12px; border: 1px solid var(--ops-border, #e2e8f0); border-radius: 7px; background: #fbfdff; }
+.aiops-reliability-main { display: grid; gap: 3px; min-width: 0; }
+.aiops-reliability-main strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aiops-reliability-main span { color: var(--ops-muted, #64748b); font-size: 12px; }
+.aiops-reliability-score { display: inline-flex; align-items: baseline; gap: 2px; white-space: nowrap; color: var(--ops-primary, #2563eb); }
+.aiops-reliability-score b { font-size: 22px; line-height: 1; }
+.aiops-reliability-score small { color: var(--ops-muted, #64748b); }
+.aiops-reliability-track { height: 6px; overflow: hidden; border-radius: 3px; background: #e8eef6; }
+.aiops-reliability-track i { display: block; height: 100%; border-radius: inherit; background: #22c55e; }
+.aiops-reliability-track i.state-warning { background: #f59e0b; }
+.aiops-reliability-track i.state-danger { background: #ef4444; }
+.aiops-reliability-track i.state-info { background: #94a3b8; }
+.aiops-reliability-evidence { display: flex; flex-wrap: wrap; gap: 5px 10px; color: var(--ops-muted, #64748b); font-size: 12px; }
+.aiops-reliability-actions { display: flex; align-items: flex-end; gap: 8px; }
+.aiops-inline-control { display: flex !important; align-items: center; gap: 6px; margin: 0; white-space: nowrap; }
+.aiops-inline-control span { color: var(--ops-muted, #64748b); font-size: 12px; font-weight: 600; }
+.aiops-inline-control select { min-width: 112px; }
+
+.aiops-release-risk-row { align-items: center; min-height: 48px; }
+
+.aiops-quality-row {
+    align-items: center;
+}
+
+.aiops-quality-actions {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.aiops-quality-actions .btn {
+    white-space: nowrap;
+}
+
+.aiops-capacity-simulation {
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid var(--ops-console-border, #d9e2ec);
+}
+
+.aiops-simulation-form {
+    align-items: end;
+}
+
+.aiops-simulation-form label {
+    min-width: 150px;
+}
+
+.aiops-simulation-result {
+    margin-top: 12px;
+}
+
+.aiops-impact {
+    display: grid;
+    gap: 10px;
+    padding: 12px 0;
+    border-top: 1px solid var(--ops-border, #e2e8f0);
+}
+
+.aiops-impact:first-of-type {
+    border-top: 0;
+    padding-top: 0;
+}
+
+.aiops-impact-main {
+    display: grid;
+    gap: 7px;
+}
+
+.aiops-impact-title {
+    display: flex;
+    align-items: start;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.aiops-impact-title strong {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.aiops-impact-main p {
+    margin: 0;
+}
+
+.aiops-impact-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px 12px;
+    color: var(--ops-muted, #64748b);
+    font-size: 12px;
+}
+
+.aiops-impact-timeline {
+    display: grid;
+    gap: 8px;
+    list-style: none;
+    margin: 0;
+    padding: 0 0 0 16px;
+    border-left: 2px solid #dbeafe;
+}
+
+.aiops-impact-timeline li {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    padding-left: 10px;
+}
+
+.aiops-impact-timeline li::before {
+    position: absolute;
+    left: -22px;
+    width: 8px;
+    height: 8px;
+    border: 2px solid #2563eb;
+    border-radius: 50%;
+    background: #fff;
+    content: '';
+}
+
+.aiops-impact-timeline li > div {
+    display: grid;
+    gap: 3px;
+    min-width: 0;
+}
+
+.aiops-impact-timeline span,
+.aiops-impact-timeline small {
+    color: var(--ops-muted, #64748b);
+    overflow-wrap: anywhere;
+}
+
+.aiops-impact-timeline small {
+    font-size: 12px;
+}
+
+.aiops-evidence-link {
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.aiops-capability,
+.aiops-row,
+.aiops-runbook,
+.aiops-capacity {
+    border: 1px solid var(--ops-border, #e2e8f0);
+    border-radius: 8px;
+    padding: 10px 12px;
+    background: #fff;
+}
+
+/* Geist control plane overrides are limited to the Vue root. */
+.ops-geist-console.aiops-shell {
+    --ops-geist-canvas: #fafafa;
+    --ops-geist-surface: #ffffff;
+    --ops-geist-raised: #f5f5f5;
+    --ops-geist-line: #eaeaea;
+    --ops-geist-line-strong: #d4d4d4;
+    --ops-geist-text: #171717;
+    --ops-geist-muted: #737373;
+    --ops-geist-blue: #0070f3;
+    min-width: 0;
+    gap: 10px;
+    padding: 2px;
+    color: var(--ops-geist-text);
+    background: var(--ops-geist-canvas);
+}
+.ops-geist-console .aiops-head,
+.ops-geist-console .aiops-panel,
+.ops-geist-console .aiops-card,
+.ops-geist-console .aiops-capability,
+.ops-geist-console .aiops-row,
+.ops-geist-console .aiops-runbook,
+.ops-geist-console .aiops-capacity { border-color: var(--ops-geist-line); border-radius: 6px; background: var(--ops-geist-surface); box-shadow: none; }
+.ops-geist-console .aiops-head { padding: 13px 14px; border-inline-start: 3px solid var(--ops-geist-blue); }
+.ops-geist-console .aiops-head h1 { font-size: 18px; font-weight: 700; }
+.ops-geist-console :is(.aiops-head p, .aiops-updated, .aiops-row span, .aiops-row small, .aiops-capability span, .aiops-runbook span, .aiops-capacity span, .aiops-muted) { color: var(--ops-geist-muted); }
+.ops-geist-console .aiops-tabs { flex-wrap: nowrap; gap: 2px; overflow-x: auto; padding-bottom: 2px; }
+.ops-geist-console .aiops-tab-group { padding: 6px; border-color: var(--ops-geist-line); background: #fafafa; }
+.ops-geist-console .aiops-tab-group-heading { padding-bottom: 5px; }
+.ops-geist-console .aiops-tabs button { min-height: 32px; flex: 0 0 auto; border-color: var(--ops-geist-line); border-radius: 5px; padding: 6px 9px; background: #fff; color: #525252; font-size: 13px; font-weight: 600; }
+.ops-geist-console .aiops-tabs button.active,
+.ops-geist-console .aiops-tabs button:hover { color: var(--ops-geist-blue); background: #eef6ff; }
+.ops-geist-console .aiops-kpis,
+.ops-geist-console .aiops-grid { gap: 10px; }
+.ops-geist-console .aiops-card,
+.ops-geist-console .aiops-panel { padding: 12px; }
+.ops-geist-console .aiops-card strong { margin-top: 4px; font-size: 24px; font-weight: 700; }
+.ops-geist-console .aiops-panel h2 { margin-bottom: 10px; font-size: 14px; font-weight: 700; }
+.ops-geist-console .aiops-impact { border-color: var(--ops-geist-line); border-inline-start: 3px solid #eab308; padding: 10px 0 10px 10px; }
+.ops-geist-console .aiops-impact:has(.badge-danger),
+.ops-geist-console .aiops-impact:has(.text-danger) { border-inline-start-color: #dc2626; }
+.ops-geist-console .aiops-impact-timeline { border-color: #bfdbfe; }
+.ops-geist-console .aiops-impact-timeline li::before { border-color: var(--ops-geist-blue); background: #fff; }
+.ops-geist-console .aiops-row:hover,
+.ops-geist-console .aiops-capability:hover,
+.ops-geist-console .aiops-runbook:hover { border-color: var(--ops-geist-line-strong); background: #fafafa; }
+.ops-geist-console .btn { min-height: 32px; border-radius: 5px; font-weight: 600; }
+.ops-geist-console .btn-primary { border-color: #171717; background: #171717; color: #fff; }
+.ops-geist-console .btn-primary:hover { border-color: #000; background: #000; }
+
+.aiops-capability,
+.aiops-runbook {
+    display: grid;
+    gap: 4px;
+    margin-bottom: 8px;
+}
+
+.aiops-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 12px;
+    align-items: center;
+    margin-bottom: 8px;
+}
+
+.aiops-row > div {
+    display: grid;
+    gap: 4px;
+}
+
+.aiops-row.compact em {
+    color: var(--ops-muted, #64748b);
+    font-style: normal;
+    font-size: 12px;
+}
+
+.aiops-badge,
+.aiops-score {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 58px;
+    border-radius: 8px;
+    padding: 6px 9px;
+    background: #eff6ff;
+    color: #1d4ed8;
+    font-size: 12px;
+}
+
+.aiops-badge.warning {
+    background: #fff7ed;
+    color: #c2410c;
+}
+
+.aiops-badge.danger {
+    background: #fef2f2;
+    color: #b91c1c;
+}
+
+.aiops-capacity {
+    display: grid;
+    grid-template-columns: minmax(180px, 1fr) minmax(140px, 260px) auto;
+    gap: 12px;
+    align-items: center;
+    margin-bottom: 8px;
+}
+
+.aiops-bar {
+    height: 8px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: #e2e8f0;
+}
+
+.aiops-bar i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--ops-primary, #2563eb);
+}
+
+.aiops-runbook ol {
+    margin: 4px 0 0;
+    padding-left: 20px;
+    color: var(--ops-muted, #64748b);
+}
+
+.aiops-form {
+    display: grid;
+    gap: 12px;
+}
+
+.aiops-warning { border-color: #f59e0b; color: #92400e; }
+.aiops-runbook-outcomes { margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--ops-border, #e2e8f0); }
+.aiops-runbook-outcomes h3 { margin: 0; font-size: 14px; }
+.aiops-outcome-summary { background: #f8fafc; }
+
+.aiops-form label {
+    display: grid;
+    gap: 6px;
+    color: var(--ops-muted, #64748b);
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.aiops-check {
+    display: flex !important;
+    align-items: center;
+    gap: 8px;
+}
+
+.aiops-check input {
+    width: 16px;
+    height: 16px;
+}
+
+.aiops-webhook {
+    overflow-wrap: anywhere;
+    border: 1px solid var(--ops-border, #e2e8f0);
+    border-radius: 8px;
+    background: #f8fafc;
+    padding: 10px 12px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 13px;
+}
+
+.aiops-example {
+    display: grid;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.aiops-example pre {
+    overflow: auto;
+    border-radius: 8px;
+    background: #0f172a;
+    color: #e2e8f0;
+    padding: 12px;
+    margin: 0;
+    font-size: 12px;
+}
+
+.aiops-empty {
+    border: 1px dashed var(--ops-border, #e2e8f0);
+    border-radius: 8px;
+    padding: 22px;
+    color: var(--ops-muted, #64748b);
+    text-align: center;
+}
+
+@media (max-width: 1100px) {
+    .aiops-tabs { flex-direction: column; }
+    .aiops-tab-group-items { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; scrollbar-width: thin; }
+
+    .aiops-kpis {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .aiops-grid.two {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 640px) {
+    .aiops-tab-group-heading span { display: none; }
+
+    .aiops-head,
+    .aiops-row,
+    .aiops-capacity,
+    .aiops-impact-timeline {
+        grid-template-columns: 1fr;
+        display: grid;
+    }
+
+    .aiops-panel-heading,
+    .aiops-impact-title {
+        align-items: start;
+    }
+
+    .aiops-panel-actions { justify-content: flex-start; }
+
+    .aiops-reliability-actions { width: 100%; align-items: stretch; flex-wrap: wrap; }
+    .aiops-inline-control { flex: 1 1 180px; }
+
+    .aiops-kpis {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+
+    .aiops-reliability-row { grid-template-columns: 1fr auto; gap: 8px; }
+    .aiops-reliability-track, .aiops-reliability-evidence { grid-column: 1 / -1; }
+    .aiops-reliability-row > .aiops-badge { justify-self: end; }
+}

@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+
+{% block title %}发布部署 - DevOps平台{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-4 ops-legacy-operation ops-deployment-page">
+    <h1 class="h3 mb-3">发布部署</h1>
+    {% include "devops/_nav.html" %}
+
+    <div class="row g-3 mb-3">
+        <div class="col-lg-4">
+            <div class="card ops-legacy-card"><div class="card-header">新增应用</div><div class="card-body">
+                <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="form_type" value="app">
+                    <div class="mb-3"><label class="form-label">应用名称</label>{{ app_form.name }}</div>
+                    <div class="mb-3"><label class="form-label">说明</label>{{ app_form.description }}</div>
+                    <button class="btn btn-primary" type="submit">保存应用</button>
+                </form>
+            </div></div>
+        </div>
+        <div class="col-lg-8">
+            <div class="card ops-legacy-card"><div class="card-header">创建发布单</div><div class="card-body">
+                <div class="alert alert-info py-2">发布和回滚提交后会在后台执行，可进入详情查看执行结果。</div>
+                <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="form_type" value="release">
+                    <div class="row g-3">
+                        <div class="col-md-4"><label class="form-label">应用</label>{{ release_form.app }}</div>
+                        <div class="col-md-4"><label class="form-label">版本</label>{{ release_form.version }}</div>
+                        <div class="col-md-4"><label class="form-label">说明</label>{{ release_form.description }}</div>
+                        <div class="col-md-6"><label class="form-label">发布脚本</label>{{ release_form.deploy_script }}</div>
+                        <div class="col-md-6"><label class="form-label">回滚脚本</label>{{ release_form.rollback_script }}</div>
+                        <div class="col-12"><label class="form-label">目标主机</label>{{ release_form.hosts }}</div>
+                    </div>
+                    <button class="btn btn-outline-warning mt-3 ops-preview-action" name="submit_mode" value="preview" type="submit">预览风险</button>
+                    <button class="btn btn-danger mt-3 ops-execute-action" name="submit_mode" value="execute" type="submit">执行发布</button>
+                    <button class="btn btn-outline-primary mt-3 ops-approval-action" name="submit_mode" value="approval" type="submit">提交审批</button>
+                </form>
+            </div></div>
+        </div>
+    </div>
+
+    {% if preview %}
+    <div class="card mb-3 ops-legacy-card ops-preview-panel">
+        <div class="card-header">发布风险预览（只读）</div>
+        <div class="card-body">
+            <div class="alert alert-warning py-2">预览不会创建发布单、审批、任务或审计记录。目标主机：{% for host in preview.hosts %}{{ host.linux_name }}{% if not forloop.last %}、{% endif %}{% endfor %}</div>
+            <div class="border rounded p-3 mb-3" aria-label="发布风险摘要">
+                <div class="d-flex flex-wrap justify-content-between align-items-center mb-2">
+                    <strong>风险级别：{% if preview.risk == 'critical' %}<span class="badge badge-danger">高风险</span>{% elif preview.risk == 'elevated' %}<span class="badge badge-warning">需复核</span>{% elif preview.risk == 'low' %}<span class="badge badge-success">低风险</span>{% else %}<span class="badge badge-secondary">未计算</span>{% endif %}</strong>
+                    <span class="text-muted small">服务 {{ preview.service_count }} 个 · 主机 {{ preview.visible_host_count }} 台 · 灰度批次 {{ preview.proposed_batch_count }} 批</span>
+                </div>
+                <div class="small mb-2"><strong>门禁建议：</strong>{% if preview.risk == 'critical' %}高风险信号存在，提交发布后需要人工审批。{% elif preview.risk == 'elevated' %}存在开放事件，提交前建议缩小灰度批次并复核。{% elif preview.risk == 'low' %}当前未发现需要升级的发布影响信号。{% else %}风险摘要暂不可用，请先确认目标范围和服务映射。{% endif %}</div>
+                <div class="d-flex flex-wrap mb-2" aria-label="风险证据计数">
+                    <span class="badge badge-light border mr-2 mb-1">严重告警 {{ preview.evidence_counts.critical_alerts }}</span>
+                    <span class="badge badge-light border mr-2 mb-1">开放事件 {{ preview.evidence_counts.open_incidents }}</span>
+                    <span class="badge badge-light border mr-2 mb-1">耗尽 SLO {{ preview.evidence_counts.exhausted_slos }}</span>
+                    <span class="badge badge-light border mr-2 mb-1">不健康发布 {{ preview.evidence_counts.unhealthy_deployments }}</span>
+                    <span class="badge badge-light border mr-2 mb-1">失败 CI {{ preview.evidence_counts.failed_ci_deliveries }}</span>
+                </div>
+                <div class="small text-muted"><strong>触发原因：</strong>{% if preview.reasons %}{% if 'critical_alerts' in preview.reasons %}严重告警；{% endif %}{% if 'open_incidents' in preview.reasons %}开放事件；{% endif %}{% if 'exhausted_slos' in preview.reasons %}SLO 已耗尽；{% endif %}{% if 'unhealthy_deployments' in preview.reasons %}不健康发布；{% endif %}{% if 'failed_ci_deliveries' in preview.reasons %}CI 失败；{% endif %}{% else %}无{% endif %}</div>
+                <div class="small text-muted mt-1">{{ preview.recommendation }}</div>
+            </div>
+            <div class="row g-3">
+                <div class="col-lg-6"><div class="table-responsive ops-legacy-table-wrap"><table class="table table-sm"><tr><th colspan="3">未恢复告警</th></tr><tr><th>主机</th><th>级别</th><th>指标</th></tr>{% for alert in preview.active_alerts %}<tr><td>{{ alert.host.linux_name }}</td><td>{{ alert.get_level_display }}</td><td>{{ alert.metric|default:"-" }}</td></tr>{% empty %}<tr><td colspan="3" class="text-muted">无未恢复告警</td></tr>{% endfor %}</table></div></div>
+                <div class="col-lg-6"><div class="table-responsive ops-legacy-table-wrap"><table class="table table-sm"><tr><th colspan="4">近 24 小时相关发布</th></tr><tr><th>时间</th><th>应用</th><th>版本</th><th>状态</th></tr>{% for release in preview.recent_releases %}<tr><td>{{ release.created_at|date:"Y-m-d H:i" }}</td><td>{{ release.app.name }}</td><td>{{ release.version }}</td><td>{{ release.get_status_display }}</td></tr>{% empty %}<tr><td colspan="4" class="text-muted">无相关发布</td></tr>{% endfor %}</table></div></div>
+                <div class="col-lg-6"><div class="table-responsive ops-legacy-table-wrap"><table class="table table-sm"><tr><th colspan="4">待处理发布/回滚审批</th></tr><tr><th>时间</th><th>类型</th><th>发布</th><th>申请人</th></tr>{% for approval in preview.pending_approvals %}<tr><td>{{ approval.created_at|date:"Y-m-d H:i" }}</td><td>{{ approval.get_request_type_display }}</td><td>{{ approval.deployment_release.app.name }} {{ approval.deployment_release.version }}</td><td>{{ approval.requester|default:"-" }}</td></tr>{% empty %}<tr><td colspan="4" class="text-muted">无待处理审批</td></tr>{% endfor %}</table></div></div>
+                <div class="col-lg-6"><div class="table-responsive ops-legacy-table-wrap"><table class="table table-sm"><tr><th colspan="4">最新指标</th></tr><tr><th>主机</th><th>CPU</th><th>内存</th><th>磁盘</th></tr>{% for item in preview.host_metrics %}<tr><td>{{ item.host.linux_name }}</td><td>{% if item.cpu %}{{ item.cpu.value|floatformat:2 }}{{ item.cpu.unit }}{% else %}-{% endif %}</td><td>{% if item.memory %}{{ item.memory.value|floatformat:2 }}{{ item.memory.unit }}{% else %}-{% endif %}</td><td>{% if item.disk %}{{ item.disk.value|floatformat:2 }}{{ item.disk.unit }}{% else %}-{% endif %}</td></tr>{% endfor %}</table></div></div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="card mb-3 ops-legacy-card">
+        <div class="card-header">应用列表</div>
+        <div class="card-body table-responsive ops-legacy-table-wrap">
+            <table class="table table-sm">
+                <tr><th>应用</th><th>说明</th><th>创建人</th></tr>
+                {% for app in apps %}
+                <tr><td>{{ app.name }}</td><td>{{ app.description }}</td><td>{{ app.created_by }}</td></tr>
+                {% empty %}<tr><td colspan="3" class="text-muted">暂无应用</td></tr>{% endfor %}
+            </table>
+        </div>
+    </div>
+
+    <div class="card ops-legacy-card">
+        <div class="card-header">发布记录</div>
+        <div class="card-body table-responsive ops-legacy-table-wrap">
+            <table class="table table-hover">
+                <tr><th>时间</th><th>应用</th><th>版本</th><th>状态</th><th>主机数</th><th>摘要</th><th>操作</th></tr>
+                {% for release in releases %}
+                <tr>
+                    <td>{{ release.created_at|date:"Y-m-d H:i:s" }}</td>
+                    <td>{{ release.app.name }}</td>
+                    <td>{{ release.version }}</td>
+                    <td>{{ release.get_status_display }}</td>
+                    <td>{{ release.hosts.count }}</td>
+                    <td>{{ release.summary }}</td>
+                    <td><a class="btn btn-sm btn-outline-primary" href="{% url 'devops:deployment_detail' release.id %}">详情</a></td>
+                </tr>
+                {% empty %}<tr><td colspan="7" class="text-muted">暂无发布记录</td></tr>{% endfor %}
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{{ newlinux.linux_name }} - 服务器详情{% endblock %}
+
+{% block content %}
+<div class="ops-page-header">
+    <div>
+        <h1 class="ops-page-title"><i class="fas fa-server me-2 text-primary"></i>{{ newlinux.linux_name|default:newlinux.linux_ip }}</h1>
+        <p class="ops-page-subtitle">服务器资产、系统采集信息和服务说明。</p>
+    </div>
+    <div class="ops-header-actions">
+        <a href="{% url 'linux_detail' %}" class="btn btn-outline-secondary"><i class="fas fa-arrow-left me-1"></i>返回列表</a>
+        {% if can_use_webssh %}
+        <a href="{% url 'linux_connect' newlinux.id %}" target="_blank" class="btn btn-primary"><i class="fas fa-terminal me-1"></i>WebSSH</a>
+        {% endif %}
+        {% if can_manage_hosts %}
+        <a href="{% url 'linux_update' newlinux.id %}" class="btn btn-outline-primary"><i class="fas fa-edit me-1"></i>编辑</a>
+        {% endif %}
+    </div>
+</div>
+
+<div class="ops-detail-hero">
+    <div class="ops-detail-avatar"><i class="fas fa-server"></i></div>
+    <div class="ops-detail-main">
+        <div class="ops-detail-title">{{ newlinux.linux_name|default:"未命名服务器" }}</div>
+        <div class="ops-detail-meta">
+            <span><i class="fas fa-globe me-1"></i>{{ newlinux.linux_ip }}</span>
+            <span><i class="fas fa-network-wired me-1"></i>{{ intranet_ip|default:"未获取内网IP" }}</span>
+            <span><i class="fas fa-plug me-1"></i>SSH {{ newlinux.linux_port }}</span>
+        </div>
+    </div>
+    <div class="ops-detail-badge">已采集</div>
+</div>
+
+<div class="ops-stat-grid ops-stat-grid-4 mb-3">
+    <div class="ops-stat">
+        <div class="ops-stat-label">CPU 核心</div>
+        <div class="ops-stat-value">{{ cpu|default:"-" }}</div>
+    </div>
+    <div class="ops-stat">
+        <div class="ops-stat-label">总内存</div>
+        <div class="ops-stat-value">{{ total_mem|default:"-" }}</div>
+    </div>
+    <div class="ops-stat">
+        <div class="ops-stat-label">总磁盘</div>
+        <div class="ops-stat-value">{{ total_disk|default:"-" }}</div>
+    </div>
+    <div class="ops-stat">
+        <div class="ops-stat-label">登录用户</div>
+        <div class="ops-stat-value ops-stat-text">{{ newlinux.linux_user|default:"-" }}</div>
+    </div>
+</div>
+
+<div class="ops-detail-grid">
+    <section class="info-card">
+        <div class="card-header"><h5><i class="fas fa-info-circle me-2 text-primary"></i>基本信息</h5></div>
+        <div class="card-body">
+            <div class="ops-kv-list">
+                <div class="ops-kv"><span>外网 IP</span><strong><code>{{ newlinux.linux_ip }}</code></strong></div>
+                <div class="ops-kv"><span>内网 IP</span><strong><code>{{ intranet_ip|default:"未获取" }}</code></strong></div>
+                <div class="ops-kv"><span>主机名</span><strong>{{ newlinux.linux_hostname|default:"未设置" }}</strong></div>
+                <div class="ops-kv"><span>系统版本</span><strong>{{ release|default:"未知" }}</strong></div>
+                <div class="ops-kv"><span>内核版本</span><strong>{{ kernel|default:"未知" }}</strong></div>
+            </div>
+        </div>
+    </section>
+
+    <section class="info-card">
+        <div class="card-header"><h5><i class="fas fa-memory me-2 text-primary"></i>内存信息</h5></div>
+        <div class="card-body">
+            <div class="ops-mini-grid">
+                <div><span>总内存</span><strong>{{ total_mem|default:"-" }}</strong></div>
+                <div><span>已使用</span><strong>{{ used_mem|default:"-" }}</strong></div>
+                <div><span>空闲</span><strong>{{ free_mem|default:"-" }}</strong></div>
+                <div><span>可用</span><strong>{{ available_mem|default:"-" }}</strong></div>
+            </div>
+        </div>
+    </section>
+
+    <section class="info-card">
+        <div class="card-header"><h5><i class="fas fa-hdd me-2 text-primary"></i>磁盘信息</h5></div>
+        <div class="card-body">
+            <div class="ops-mini-grid">
+                <div><span>总容量</span><strong>{{ total_disk|default:"-" }}</strong></div>
+                <div><span>已使用</span><strong>{{ used_disk|default:"-" }}</strong></div>
+                <div><span>可用</span><strong>{{ available_disk|default:"-" }}</strong></div>
+            </div>
+        </div>
+    </section>
+
+    <section class="info-card">
+        <div class="card-header"><h5><i class="fas fa-tasks me-2 text-primary"></i>服务说明</h5></div>
+        <div class="card-body">
+            {% if newlinux.linux_app %}
+            <div class="ops-note">{{ newlinux.linux_app }}</div>
+            {% else %}
+            <div class="ops-empty-inline"><i class="fas fa-info-circle me-1"></i>暂无服务信息记录</div>
+            {% endif %}
+        </div>
+    </section>
+</div>
+{% endblock content %}
