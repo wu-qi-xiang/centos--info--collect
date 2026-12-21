@@ -2602,6 +2602,28 @@ def integration_readiness(request):
 
 @api_login_required
 @require_http_methods(['GET'])
+def collection_management(request):
+    """Admin-only, read-only collection inventory with safe persisted outcomes."""
+    if not has_role(request, DevOpsRole.ROLE_ADMIN, MODULE_SECURITY):
+        return api_error('没有采集管理查看权限', status=403, code='forbidden')
+    payload = integration_readiness_payload()
+    connector_names = {item['id']: item['name'] for item in payload['connectors']}
+    collections = []
+    for item in payload['collections']:
+        item = dict(item)
+        item['connector_name'] = connector_names.get(item['connector_id'], '未知连接器')
+        collections.append(item)
+    return JsonResponse({
+        'ok': True,
+        'updated_at': iso(timezone.now()),
+        'connectors': payload['connectors'],
+        'collections': collections,
+        'manual_retry_available': False,
+    })
+
+
+@api_login_required
+@require_http_methods(['GET'])
 def integration_connectors(request):
     if not has_role(request, DevOpsRole.ROLE_ADMIN, MODULE_SECURITY):
         return api_error('没有受控集成管理权限', status=403, code='forbidden')

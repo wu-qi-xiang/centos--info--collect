@@ -899,3 +899,17 @@ class HealthEndpointTests(TestCase):
 
 		self.assertEqual(response.status_code, 200)
 		self.assertEqual(response.json()['health']['collection']['status'], 'stale')
+
+	def test_runtime_status_includes_timestamp_and_missing_095_directory_without_creating_it(self):
+		user = User.objects.create(user='runtime-directory-admin', email='directory@example.com', password='x', confirm_pwd='x')
+		DevOpsRole.objects.create(user=user, role=DevOpsRole.ROLE_ADMIN)
+		self.login(user)
+
+		response = self.client.get('/runtime/status/')
+
+		self.assertEqual(response.status_code, 200)
+		payload = response.json()
+		self.assertTrue(payload['updated_at'])
+		self.assertEqual(payload['special_directory']['label'], '095 专用目录')
+		self.assertFalse(payload['special_directory']['available'])
+		self.assertNotIn('password', response.content.decode('utf-8').lower())

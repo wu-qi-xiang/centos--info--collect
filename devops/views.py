@@ -494,6 +494,24 @@ def vue_app(request):
 
 
 @session_login_required
+def runtime_status_center(request):
+    """Render the admin-only runtime status center shell."""
+    from .services import has_explicit_admin_role
+    if not has_explicit_admin_role(request):
+        return HttpResponseForbidden('仅管理员可访问运行状态中心')
+    return render(request, 'devops/runtime_status_center.html')
+
+
+@session_login_required
+def collection_management(request):
+    """Render the admin-only, read-only collection management shell."""
+    from .services import has_explicit_admin_role
+    if not has_explicit_admin_role(request):
+        return HttpResponseForbidden('仅管理员可访问采集管理中心')
+    return render(request, 'devops/collection_management.html')
+
+
+@session_login_required
 def host_detail(request, host_id):
     """Render the host detail shell; all host data is loaded from scoped APIs."""
     return render(request, 'devops/host_detail.html', {'host_id': host_id})

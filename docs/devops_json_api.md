@@ -14,7 +14,9 @@ and old successful records as `stale`. `notifications` is derived from persisted
 notification channels and delivery logs. `backup` reports whether an S3 backup
 destination is configured, but remains `unavailable` until a persisted backup
 result/evidence contract exists; configuration alone is never reported as
-healthy. The response contains no URLs, paths, credentials, task IDs, host
+healthy. It also includes an observation timestamp and an allowlisted
+`special_directory` flag for the `095` directory; a missing directory is
+reported only and is never created by the endpoint. The response contains no URLs, paths, credentials, task IDs, host
 addresses, raw errors, notification content, or backup contents.
 
 成功：
@@ -30,6 +32,17 @@ addresses, raw errors, notification content, or backup contents.
 ```
 
 ## 主机范围
+
+### 采集管理中心
+
+`GET /devops/api/collection-management/` requires an authenticated explicit
+DevOps administrator and returns only the existing connector safe summaries and
+the latest persisted collection run summaries. It includes status, outcome
+category, start/finish timestamps, duration derivable by the client, and finding
+count; encrypted connector configuration and provider responses are omitted.
+This release is intentionally read-only and returns
+`manual_retry_available: false`; the UI must not present a fabricated retry
+operation.
 
 主机关联接口统一按当前用户的主机范围过滤。范围可配置主机组和主机标签，命中任一所选主机组或标签的主机即可访问；未选择任何组或标签的已配置范围不允许访问主机。管理员未配置范围时保留全部主机可见的既有行为。
 

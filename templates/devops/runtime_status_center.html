@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}运行状态中心{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/runtime-centers.css' %}?v=1">{% endblock %}
+{% block content %}<main id="runtime-status-center" class="runtime-center" data-endpoint="/runtime/status/">
+  <header class="runtime-center__header"><div><p class="runtime-kicker">平台运行证据</p><h1>运行状态中心</h1><p class="runtime-subtitle">仅展示持久化运行证据，不执行主动探测。</p></div><button class="btn btn-outline-primary" type="button" data-retry>重新加载</button></header>
+  <section class="runtime-banner runtime-banner--danger" data-special-directory hidden role="alert"></section>
+  <section class="runtime-state" data-state role="status">正在加载运行状态…</section>
+  <section class="runtime-grid" data-components aria-live="polite"></section>
+  <p class="runtime-updated">更新时间：<time data-updated>-</time></p>
+  <section class="runtime-legend"><strong>状态含义</strong><span><b class="runtime-dot runtime-dot--healthy"></b>健康：最近证据在有效期内</span><span><b class="runtime-dot runtime-dot--warning"></b>stale：已有证据但超过新鲜度窗口</span><span><b class="runtime-dot runtime-dot--muted"></b>absent：尚无记录</span><span><b class="runtime-dot runtime-dot--danger"></b>unavailable：无法取得有效证据</span></section>
+</main>{% endblock %}
+{% block script %}<script src="{% static 'js/runtime-centers.js' %}?v=1"></script>{% endblock %}
