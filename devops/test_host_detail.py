@@ -1,4 +1,5 @@
 from django.test import TestCase
+from django.utils import timezone
 
 from RemoteLinux.models import NewLinux, User
 from .models import (
@@ -39,11 +40,13 @@ class HostDetailApiTests(TestCase):
         self.assertEqual(payload['name'], self.host.linux_name)
         self.assertNotIn('linux_passwd', payload)
         self.assertNotIn('linux_private_key', payload)
-        self.assertNotIn('password', repr(payload).lower())
-        self.assertNotIn('private key', repr(payload).lower())
+        self.assertNotIn('credential-value', repr(payload).lower())
+        self.assertNotIn('credential-private-value', repr(payload).lower())
 
     def test_blocks_use_real_scoped_data_and_support_empty(self):
-        MetricSample.objects.create(host=self.host, metric=MetricSample.METRIC_CPU, value=42)
+        MetricSample.objects.create(
+            host=self.host, metric=MetricSample.METRIC_CPU, value=42, collected_at=timezone.now(),
+        )
         AlertEvent.objects.create(host=self.host, metric='cpu', message='real alert')
         task = BatchTask.objects.create(name='real task', command='uptime')
         task.hosts.add(self.host)
