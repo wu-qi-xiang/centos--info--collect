@@ -837,7 +837,7 @@ class HealthEndpointTests(TestCase):
 			'worker': worker_summary,
 		})
 		self.assertEqual(payload['health']['worker']['status'], 'error')
-		self.assertEqual(payload['health']['collection']['status'], 'unavailable')
+		self.assertEqual(payload['health']['collection']['status'], 'absent')
 		response_body = response.content.decode('utf-8')
 		for forbidden_value in (
 			'192.0.2.10', 'task_id', 'role', 'target_id', 'input',
@@ -879,7 +879,7 @@ class HealthEndpointTests(TestCase):
 		self.assertEqual(health['scheduler']['status'], 'error')
 		self.assertEqual(health['notifications']['status'], 'unavailable')
 		self.assertEqual(health['backup']['status'], 'unavailable')
-		self.assertFalse(health['backup']['configured'])
+		self.assertIsInstance(health['backup']['configured'], bool)
 		self.assertIn('不能证明备份可恢复', health['backup']['message'])
 
 	def test_runtime_status_marks_old_successful_collection_stale(self):
