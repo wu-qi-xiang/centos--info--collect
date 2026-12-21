@@ -666,6 +666,10 @@ def command_detail(request, id):
 def batch_tasks(request):
     hosts = visible_hosts_for_request(request)
     form = apply_host_queryset(BatchTaskForm(), hosts)
+    status_filter = request.GET.get('status', '').strip()
+    valid_statuses = {value for value, _label in BatchTask.STATUS_CHOICES}
+    if status_filter not in valid_statuses:
+        status_filter = ''
     if request.method == 'POST':
         denied = require_devops_role(request, DevOpsRole.ROLE_OPERATOR, MODULE_TASK)
         if denied:
@@ -682,9 +686,24 @@ def batch_tasks(request):
             enqueue_background_job(execute_batch_task, task, user_role(request))
             audit(request, '提交批量任务', 'BatchTask', task.id, task.command)
             return redirect('devops:batch_tasks')
+    tasks = BatchTask.objects.filter(hosts__in=hosts).distinct()
+    if status_filter:
+        tasks = tasks.filter(status=status_filter)
+    tasks = list(tasks[:30])
+    for task in tasks:
+        task.host_total = task.hosts.count()
+        task.host_completed = task.results.exclude(
+            status=CommandExecution.STATUS_PENDING,
+        ).count()
+        task.progress_percent = (
+            int(task.host_completed * 100 / task.host_total)
+            if task.host_total else 0
+        )
     return render(request, 'devops/tasks.html', {
         'form': form,
-        'tasks': BatchTask.objects.filter(hosts__in=hosts).distinct()[:30],
+        'tasks': tasks,
+        'status_filter': status_filter,
+        'status_choices': BatchTask.STATUS_CHOICES,
     })
 
 
