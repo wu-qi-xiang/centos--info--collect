@@ -35,6 +35,10 @@
                 activeTab: 'dashboard',
                 error: '',
                 notice: '',
+                globalSearch: {
+                    open: false, loading: false, error: '', query: '', total: 0,
+                    results: { hosts: [], tasks: [], alerts: [], services: [], knowledge: [] },
+                },
                 lastLoadedAt: '',
                 bootstrap: {
                     user: { id: '', name: '-', role: '-' },
@@ -279,6 +283,31 @@
             },
         },
         methods: {
+            openGlobalSearch() {
+                this.globalSearch.open = true;
+                this.globalSearch.error = '';
+                this.$nextTick(() => { if (this.$refs.globalSearchInput) this.$refs.globalSearchInput.focus(); });
+            },
+            closeGlobalSearch() { this.globalSearch.open = false; },
+            onGlobalSearchKeydown(event) {
+                if (event.key === 'Escape') { event.preventDefault(); this.closeGlobalSearch(); }
+            },
+            async runGlobalSearch() {
+                const query = (this.globalSearch.query || '').trim();
+                if (!query) {
+                    this.globalSearch.results = { hosts: [], tasks: [], alerts: [], services: [], knowledge: [] };
+                    this.globalSearch.total = 0; this.globalSearch.error = ''; return;
+                }
+                this.globalSearch.loading = true; this.globalSearch.error = '';
+                try {
+                    const payload = await apiFetch(`/devops/api/search/?q=${encodeURIComponent(query)}`);
+                    this.globalSearch.results = payload.results || { hosts: [], tasks: [], alerts: [], services: [], knowledge: [] };
+                    this.globalSearch.total = Number(payload.total || 0);
+                } catch (error) {
+                    this.globalSearch.results = { hosts: [], tasks: [], alerts: [], services: [], knowledge: [] };
+                    this.globalSearch.total = 0; this.globalSearch.error = error.message || '搜索失败，请稍后重试';
+                } finally { this.globalSearch.loading = false; }
+            },
             async loadAll() {
                 this.loading = true;
                 this.error = '';
@@ -688,7 +717,17 @@
             },
         },
         mounted() {
+            this.globalSearchHandler = (event) => {
+                if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+                    event.preventDefault(); this.openGlobalSearch();
+                }
+            };
+            window.addEventListener('keydown', this.globalSearchHandler);
             this.loadAll();
+        },
+        beforeUnmount() {
+            if (this.globalSearchHandler) window.removeEventListener('keydown', this.globalSearchHandler);
+            if (this.refreshTimer) clearTimeout(this.refreshTimer);
         },
         template: `
             <div v-if="loading" class="vue-loading">
@@ -707,6 +746,7 @@
                         </div>
                     </div>
                     <div class="vue-topbar-actions">
+                        <button class="btn btn-outline-primary global-search-trigger" type="button" @click="openGlobalSearch" aria-label="打开全局搜索"><i class="fas fa-search me-1"></i>全局搜索 <kbd>Ctrl K</kbd></button>
                         <span v-if="lastLoadedAt" class="vue-workbench-load-time">更新时间 [[ lastLoadedAt ]]</span>
                         <a class="btn btn-outline-primary" href="/devops/audit/"><i class="fas fa-clipboard-list me-1"></i>查看运行记录</a>
                         <a class="btn btn-outline-primary" href="/devops/legacy/"><i class="fas fa-table-columns me-1"></i>旧版入口</a>
@@ -714,6 +754,18 @@
                             <i class="fas fa-sync-alt me-1"></i>刷新
                         </button>
                     </div>
+                </div>
+
+                <div v-if="globalSearch.open" class="global-search-backdrop" role="presentation" @click.self="closeGlobalSearch">
+                    <section class="global-search-dialog" role="dialog" aria-modal="true" aria-labelledby="global-search-title" @keydown="onGlobalSearchKeydown">
+                        <div class="global-search-header"><div><h2 id="global-search-title">全局搜索</h2><p>仅显示当前账号有权访问的安全摘要</p></div><button class="btn btn-sm btn-outline-secondary" type="button" @click="closeGlobalSearch">关闭 <kbd>Esc</kbd></button></div>
+                        <div class="global-search-input-row"><i class="fas fa-search" aria-hidden="true"></i><input ref="globalSearchInput" class="form-control" type="search" v-model="globalSearch.query" @input="runGlobalSearch" placeholder="搜索主机、IP、任务、告警、服务或知识库" autocomplete="off"><span v-if="globalSearch.loading" class="spinner-border spinner-border-sm" role="status" aria-label="搜索中"></span></div>
+                        <div v-if="globalSearch.loading" class="global-search-state" role="status">正在搜索当前授权范围...</div>
+                        <div v-else-if="globalSearch.error" class="global-search-state global-search-error" role="alert">[[ globalSearch.error ]]</div>
+                        <div v-else-if="globalSearch.query.trim() && !globalSearch.total" class="global-search-state">没有找到当前授权范围内的结果。</div>
+                        <div v-else-if="!globalSearch.query.trim()" class="global-search-state">输入关键词开始搜索，结果会按类型分组显示。</div>
+                        <div v-else class="global-search-results"><template v-for="group in [{key:'hosts', label:'主机'}, {key:'tasks', label:'任务'}, {key:'alerts', label:'告警'}, {key:'services', label:'服务'}, {key:'knowledge', label:'知识库'}]" :key="group.key"><section v-if="globalSearch.results[group.key] && globalSearch.results[group.key].length" class="global-search-group" :aria-label="group.label"><h3>[[ group.label ]]</h3><a v-for="item in globalSearch.results[group.key]" :key="group.key + '-' + item.id" class="global-search-result" :href="item.href"><span class="global-search-result-icon"><i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i></span><span><strong>[[ item.title ]]</strong><small>[[ item.type ]] · [[ item.subtitle ]]</small></span></a></section></template></div>
+                    </section>
                 </div>
 
                 <div v-if="error" class="vue-error" role="alert"><span>[[ error ]]</span><button class="btn btn-sm btn-outline-danger ms-2" type="button" @click="loadAll">重试</button></div>

@@ -883,6 +883,60 @@ def hosts(request):
     return JsonResponse({'ok': True, 'results': data})
 
 
+GLOBAL_SEARCH_MAX_RESULTS = 8
+GLOBAL_SEARCH_MAX_QUERY_LENGTH = 100
+
+
+def _search_result(kind, item_id, title, subtitle='', href=''):
+    return {
+        'id': item_id,
+        'type': kind,
+        'title': truncate_text(title, 120),
+        'subtitle': truncate_text(subtitle, 180),
+        'href': href,
+    }
+
+
+@api_login_required
+@require_http_methods(['GET'])
+def global_search(request):
+    """Search only safe, already-authorized summaries across the operations console."""
+    query = (request.GET.get('q') or '').strip()[:GLOBAL_SEARCH_MAX_QUERY_LENGTH]
+    empty = {'hosts': [], 'tasks': [], 'alerts': [], 'services': [], 'knowledge': []}
+    if not query:
+        return JsonResponse({'ok': True, 'query': '', 'results': empty, 'total': 0})
+
+    results = {key: [] for key in empty}
+    hosts = visible_hosts_for_request(request)
+    host_query = models.Q(linux_name__icontains=query) | models.Q(linux_ip__icontains=query) | models.Q(linux_hostname__icontains=query)
+    for host in hosts.filter(host_query).order_by('linux_name', 'id')[:GLOBAL_SEARCH_MAX_RESULTS]:
+        results['hosts'].append(_search_result('主机', host.id, host.linux_name, host.linux_ip, '/list_detail/%s/' % host.id))
+
+    if has_role(request, DevOpsRole.ROLE_VIEWER, MODULE_TASK):
+        tasks = BatchTask.objects.filter(hosts__in=hosts, name__icontains=query).distinct().order_by('-created_at', '-id')
+        for task in tasks[:GLOBAL_SEARCH_MAX_RESULTS]:
+            results['tasks'].append(_search_result('任务', task.id, task.name, label(task, 'status'), '/devops/tasks/%s/' % task.id))
+
+    if has_role(request, DevOpsRole.ROLE_VIEWER, MODULE_ALERT):
+        alerts = scoped_alert_queryset(hosts).filter(models.Q(metric__icontains=query) | models.Q(message__icontains=query)).order_by('-created_at', '-id')
+        for alert in alerts[:GLOBAL_SEARCH_MAX_RESULTS]:
+            results['alerts'].append(_search_result('告警', alert.id, redact_sensitive_text(alert.message or alert.metric), '%s · %s' % (alert.host.linux_name if alert.host else '平台告警', label(alert, 'status')), '/devops/alerts/'))
+
+    if has_role(request, DevOpsRole.ROLE_VIEWER, MODULE_SERVICE):
+        services = visible_catalog_services(request).filter(models.Q(name__icontains=query) | models.Q(owner__icontains=query) | models.Q(description__icontains=query)).order_by('environment', 'name', 'id')
+        for service in services[:GLOBAL_SEARCH_MAX_RESULTS]:
+            results['services'].append(_search_result('服务', service.id, service.name, '%s · %s' % (label(service, 'environment'), label(service, 'lifecycle')), '/devops/service-topology/'))
+
+    if has_role(request, DevOpsRole.ROLE_VIEWER):
+        from aiops.knowledge_service import visible_documents
+        documents = visible_documents(request).filter(models.Q(title__icontains=query) | models.Q(path__icontains=query)).order_by('repository_id', 'path', 'id')
+        for document in documents.select_related('repository')[:GLOBAL_SEARCH_MAX_RESULTS]:
+            results['knowledge'].append(_search_result('知识库', document.id, document.title, '%s · %s' % (document.repository.name, document.path), '/aiops/knowledge/?document_id=%s' % document.id))
+
+    total = sum(len(items) for items in results.values())
+    return JsonResponse({'ok': True, 'query': query, 'results': results, 'total': total})
+
+
 PROMETHEUS_RULE_SAFE_MESSAGES = {
     'conflict': '规则已被其他操作更新，请刷新后重试。',
     'forbidden': '当前集群权限不足，无法操作 PrometheusRule。',
