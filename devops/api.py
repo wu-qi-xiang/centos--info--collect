@@ -4,6 +4,7 @@ import math
 import hashlib
 import hmac
 import os
+from pathlib import Path
 from datetime import timedelta
 
 from django.conf import settings
@@ -1457,6 +1458,11 @@ def dashboard(request):
         })
     return JsonResponse({
         'ok': True,
+        'updated_at': iso(timezone.now()),
+        'special_directory': {
+            'label': '095 专用目录',
+            'available': (Path(settings.BASE_DIR) / 'p0095').is_dir(),
+        },
         'counts': {
             'hosts': visible_hosts.count(),
             'groups': HostGroup.objects.filter(hosts__in=visible_hosts).distinct().count(),

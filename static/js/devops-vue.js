@@ -45,6 +45,8 @@
                     counts: {},
                     recent_commands: [],
                     host_metrics: [],
+                    updated_at: '',
+                    special_directory: { label: '095 专用目录', available: false },
                 },
                 hosts: [],
                 commands: [],
@@ -103,12 +105,18 @@
                     return terminalStates.indexOf(item.status) === -1;
                 });
             },
+            dashboardUpdatedAt() {
+                return this.dashboard.updated_at || this.lastLoadedAt || '';
+            },
+            specialDirectory() {
+                return this.dashboard.special_directory || { label: '095 专用目录', available: false };
+            },
             pendingApprovals() {
                 return (this.approvals || []).filter((item) => item.status === 'pending');
             },
             priorityItems() {
                 const alerts = this.recentAlerts.map((item) => ({
-                    key: `alert-${item.id}`,
+                    id: item.id, key: `alert-${item.id}`,
                     type: '告警',
                     title: item.message || '未命名告警',
                     meta: [item.host && item.host.name, item.level_label || item.level, item.created_at].filter(Boolean),
@@ -117,7 +125,7 @@
                     priority: item.level === 'critical' ? 0 : item.level === 'warning' ? 1 : 2,
                 }));
                 const approvals = this.pendingApprovals.map((item) => ({
-                    key: `approval-${item.id}`,
+                    id: item.id, key: `approval-${item.id}`,
                     type: '审批',
                     title: item.title || `审批 #${item.id}`,
                     meta: [item.request_type_label, item.requester, item.created_at].filter(Boolean),
@@ -130,7 +138,7 @@
             activeWorkItems() {
                 const activeStates = ['pending', 'running'];
                 const commands = (this.commands || []).filter((item) => activeStates.indexOf(item.status) !== -1).map((item) => ({
-                    key: `command-${item.id}`,
+                    id: item.id, key: `command-${item.id}`,
                     type: '命令',
                     title: `命令 #${item.id}`,
                     meta: [item.host && item.host.name, item.created_at].filter(Boolean),
@@ -138,7 +146,7 @@
                     statusLabel: item.status_label || item.status,
                 }));
                 const tasks = (this.tasks || []).filter((item) => activeStates.indexOf(item.status) !== -1).map((item) => ({
-                    key: `task-${item.id}`,
+                    id: item.id, key: `task-${item.id}`,
                     type: '任务',
                     title: item.name || `任务 #${item.id}`,
                     meta: [`${item.host_count || 0} 台主机`, item.created_at].filter(Boolean),
@@ -146,7 +154,7 @@
                     statusLabel: item.status_label || item.status,
                 }));
                 const deployments = (this.deployments || []).filter((item) => activeStates.indexOf(item.status) !== -1).map((item) => ({
-                    key: `deployment-${item.id}`,
+                    id: item.id, key: `deployment-${item.id}`,
                     type: '发布',
                     title: `${(item.app && item.app.name) || '应用'} ${item.version || ''}`.trim(),
                     meta: [`${item.host_count || 0} 台主机`, item.created_at].filter(Boolean),
@@ -313,12 +321,10 @@
                     if (permissions.metric) {
                         await this.loadMetrics();
                     }
-                    this.lastLoadedAt = new Date().toLocaleTimeString('zh-CN', {
-                        hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false,
-                    });
+                    this.lastLoadedAt = dashboard.updated_at || new Date().toISOString();
                     this.scheduleStatusRefresh();
                 } catch (error) {
-                    this.error = error.message;
+                    this.error = error.message || '工作台加载失败';
                 } finally {
                     this.loading = false;
                 }
@@ -667,6 +673,19 @@
                 value = value || '-';
                 return value.length > length ? `${value.slice(0, length)}...` : value;
             },
+            workItemHref(item) {
+                if (!item) return '';
+                if (item.type === '命令') return `/devops/commands/${item.id}/`;
+                if (item.type === '任务') return `/devops/tasks/${item.id}/`;
+                if (item.type === '发布') return `/devops/deployments/${item.id}/`;
+                return '';
+            },
+            priorityItemHref(item) {
+                if (!item) return '';
+                if (item.type === '告警') return '/devops/alerts/';
+                if (item.type === '审批') return '/devops/approvals/';
+                return '';
+            },
         },
         mounted() {
             this.loadAll();
@@ -688,7 +707,7 @@
                         </div>
                     </div>
                     <div class="vue-topbar-actions">
-                        <span v-if="lastLoadedAt" class="vue-workbench-load-time">更新于 [[ lastLoadedAt ]]</span>
+                        <span v-if="lastLoadedAt" class="vue-workbench-load-time">更新时间 [[ lastLoadedAt ]]</span>
                         <a class="btn btn-outline-primary" href="/devops/audit/"><i class="fas fa-clipboard-list me-1"></i>查看运行记录</a>
                         <a class="btn btn-outline-primary" href="/devops/legacy/"><i class="fas fa-table-columns me-1"></i>旧版入口</a>
                         <button class="btn btn-primary" type="button" :disabled="refreshing" @click="refresh">
@@ -697,7 +716,7 @@
                     </div>
                 </div>
 
-                <div v-if="error" class="vue-error" role="alert">[[ error ]]</div>
+                <div v-if="error" class="vue-error" role="alert"><span>[[ error ]]</span><button class="btn btn-sm btn-outline-danger ms-2" type="button" @click="loadAll">重试</button></div>
                 <div v-if="notice" class="alert alert-info py-2 mb-0">[[ notice ]]</div>
 
                 <div class="vue-tabs" role="tablist" aria-label="DevOps 工作区">
@@ -718,6 +737,7 @@
                 </div>
 
                 <section v-if="activeTab === 'dashboard'" class="ops-workbench-dashboard" aria-label="DevOps 概览">
+                    <div v-if="!specialDirectory.available" class="vue-error ops-special-directory-warning" role="status">[[ specialDirectory.label ]]缺失，相关专用能力暂不可用。</div>
                     <div class="vue-stat-grid ops-workbench-stats">
                         <div class="vue-stat-card"><div class="vue-stat-icon"><i class="fas fa-server"></i></div><div><div class="vue-stat-label">受管主机</div><div class="vue-stat-value">[[ counts.hosts || 0 ]]</div><div class="vue-stat-note">当前授权范围</div></div></div>
                         <div class="vue-stat-card"><div class="vue-stat-icon danger"><i class="fas fa-bell"></i></div><div><div class="vue-stat-label">未处理告警</div><div class="vue-stat-value">[[ counts.open_alerts || 0 ]]</div><div class="vue-stat-note">优先确认影响</div></div></div>
@@ -730,7 +750,8 @@
                             <div class="vue-panel-body">
                                 <div class="ops-work-queue" v-if="priorityItems.length">
                                     <div class="ops-work-item" :class="'ops-rail-' + item.status" v-for="item in priorityItems" :key="item.key">
-                                        <div class="ops-work-item-main"><div class="ops-work-item-type">[[ item.type ]]</div><div class="vue-row-title">[[ item.title ]]</div><div class="vue-row-meta"><span v-for="(value, index) in item.meta" :key="index">[[ value ]]</span></div></div>
+                                        <a v-if="priorityItemHref(item)" class="ops-work-item-main ops-work-item-link" :href="priorityItemHref(item)"><div class="ops-work-item-type">[[ item.type ]]</div><div class="vue-row-title">[[ item.title ]]</div><div class="vue-row-meta"><span v-for="(value, index) in item.meta" :key="index">[[ value ]]</span></div></a>
+                                        <div v-else class="ops-work-item-main"><div class="ops-work-item-type">[[ item.type ]]</div><div class="vue-row-title">[[ item.title ]]</div><div class="vue-row-meta"><span v-for="(value, index) in item.meta" :key="index">[[ value ]]</span></div></div>
                                         <span class="vue-status" :class="statusClass(item.status)">[[ item.statusLabel ]]</span>
                                     </div>
                                 </div>
@@ -742,7 +763,7 @@
                             <div class="vue-panel-body">
                                 <div class="ops-work-queue" v-if="activeWorkItems.length">
                                     <div class="ops-work-item" :class="'ops-rail-' + item.status" v-for="item in activeWorkItems" :key="item.key">
-                                        <div class="ops-work-item-main"><div class="ops-work-item-type">[[ item.type ]]</div><div class="vue-row-title">[[ item.title ]]</div><div class="vue-row-meta"><span v-for="(value, index) in item.meta" :key="index">[[ value ]]</span></div></div>
+                                        <a class="ops-work-item-main ops-work-item-link" :href="workItemHref(item)"><div class="ops-work-item-type">[[ item.type ]]</div><div class="vue-row-title">[[ item.title ]]</div><div class="vue-row-meta"><span v-for="(value, index) in item.meta" :key="index">[[ value ]]</span></div></a>
                                         <span class="vue-status" :class="statusClass(item.status)">[[ item.statusLabel ]]</span>
                                     </div>
                                 </div>
