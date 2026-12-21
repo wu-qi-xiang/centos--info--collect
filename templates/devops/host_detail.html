@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}主机详情{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'css/devops-vue.css' %}?v=20261221-host-detail-01">
+{% endblock %}
+
+{% block content %}
+<div id="host-detail-vue-root" class="devops-vue-shell ops-console-page ops-console-devops ops-geist-console" data-host-id="{{ host_id }}">
+    <div class="vue-loading"><div class="spinner-border text-primary" role="status"></div><span>加载主机详情...</span></div>
+</div>
+<noscript>主机详情需要启用 JavaScript。</noscript>
+{% endblock %}
+
+{% block script %}
+<script src="{% static 'vendor/vue.global.prod.js' %}?v=3"></script>
+<script src="{% static 'js/host-detail-vue.js' %}?v=20261221-host-detail-01"></script>
+{% endblock %}

@@ -883,6 +883,74 @@ def hosts(request):
     return JsonResponse({'ok': True, 'results': data})
 
 
+HOST_DETAIL_BLOCKS = frozenset(('overview', 'metrics', 'alerts', 'tasks', 'audit'))
+
+
+def host_detail_not_found():
+    # Do not reveal whether an inaccessible host exists.
+    return api_error('主机不存在或无权访问', status=404, code='host_not_found')
+
+
+def host_detail_block_error(message):
+    return {'ok': False, 'message': message, 'results': []}
+
+
+def serialize_host_detail_alert(alert):
+    result = serialize_alert(alert)
+    result['message'] = redact_sensitive_text(result.get('message'))
+    result['remark'] = redact_sensitive_text(result.get('remark'))
+    return result
+
+
+def serialize_host_detail_task(task, visible_hosts):
+    result = serialize_task(task, visible_hosts)
+    # Commands and execution output are not part of a read-only host summary.
+    result.pop('command', None)
+    return result
+
+
+@api_login_required
+@require_http_methods(['GET'])
+def host_detail(request, host_id):
+    """Return one permission-scoped, safe host detail block at a time."""
+    host = visible_hosts_for_request(request).filter(id=host_id).first()
+    if not host:
+        return host_detail_not_found()
+    block = (request.GET.get('block') or 'overview').strip().lower()
+    if block not in HOST_DETAIL_BLOCKS:
+        return api_error('详情数据块无效', status=400, code='invalid_block')
+    if block == 'overview':
+        return JsonResponse({'ok': True, 'block': block, 'data': serialize_host(host)})
+    if block == 'metrics':
+        if not has_role(request, DevOpsRole.ROLE_VIEWER, MODULE_METRIC):
+            return JsonResponse(host_detail_block_error('当前用户没有监控历史权限'), status=403)
+        samples = MetricSample.objects.filter(
+            host=host,
+            collected_at__gte=timezone.now() - timedelta(hours=24),
+            metric__in=(MetricSample.METRIC_CPU, MetricSample.METRIC_MEMORY, MetricSample.METRIC_DISK),
+        ).order_by('collected_at', 'metric')
+        return JsonResponse({'ok': True, 'block': block, 'data': {
+            'series': [{'metric': item.metric, 'value': metric_percent(item.value),
+                        'collected_at': iso(item.collected_at)} for item in samples],
+        }})
+    if block == 'alerts':
+        if not has_role(request, DevOpsRole.ROLE_VIEWER, MODULE_ALERT):
+            return JsonResponse(host_detail_block_error('当前用户没有告警查看权限'), status=403)
+        alerts = AlertEvent.objects.filter(host=host).order_by('-created_at', '-id')[:50]
+        return JsonResponse({'ok': True, 'block': block, 'results': [serialize_host_detail_alert(item) for item in alerts]})
+    if block == 'tasks':
+        if not has_role(request, DevOpsRole.ROLE_VIEWER, MODULE_TASK):
+            return JsonResponse(host_detail_block_error('当前用户没有任务查看权限'), status=403)
+        tasks = BatchTask.objects.filter(hosts=host).distinct().order_by('-created_at', '-id')[:50]
+        return JsonResponse({'ok': True, 'block': block, 'results': [
+            serialize_host_detail_task(item, visible_hosts_for_request(request)) for item in tasks
+        ]})
+    if not has_role(request, DevOpsRole.ROLE_VIEWER, MODULE_AUDIT):
+        return JsonResponse(host_detail_block_error('当前用户没有审计日志权限'), status=403)
+    logs = AuditLog.objects.filter(target_id=str(host.id)).order_by('-created_at', '-id')[:50]
+    return JsonResponse({'ok': True, 'block': block, 'results': [serialize_audit_log(item) for item in logs]})
+
+
 GLOBAL_SEARCH_MAX_RESULTS = 8
 GLOBAL_SEARCH_MAX_QUERY_LENGTH = 100
 
@@ -910,7 +978,7 @@ def global_search(request):
     hosts = visible_hosts_for_request(request)
     host_query = models.Q(linux_name__icontains=query) | models.Q(linux_ip__icontains=query) | models.Q(linux_hostname__icontains=query)
     for host in hosts.filter(host_query).order_by('linux_name', 'id')[:GLOBAL_SEARCH_MAX_RESULTS]:
-        results['hosts'].append(_search_result('主机', host.id, host.linux_name, host.linux_ip, '/list_detail/%s/' % host.id))
+        results['hosts'].append(_search_result('主机', host.id, host.linux_name, host.linux_ip, '/devops/hosts/%s/' % host.id))
 
     if has_role(request, DevOpsRole.ROLE_VIEWER, MODULE_TASK):
         tasks = BatchTask.objects.filter(hosts__in=hosts, name__icontains=query).distinct().order_by('-created_at', '-id')
