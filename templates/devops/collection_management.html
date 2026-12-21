@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}采集管理中心{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/runtime-centers.css' %}?v=1">{% endblock %}
+{% block content %}<main id="collection-management-center" class="runtime-center" data-endpoint="/devops/api/collection-management/">
+  <header class="runtime-center__header"><div><p class="runtime-kicker">只读采集视图</p><h1>采集管理中心</h1><p class="runtime-subtitle">复用现有连接器和采集运行记录；当前没有安全的浏览器手动重试接口。</p></div><button class="btn btn-outline-primary" type="button" data-retry>重新加载</button></header>
+  <section class="runtime-state" data-state role="status">正在加载采集记录…</section>
+  <section class="collection-connectors" data-connectors></section>
+  <section class="runtime-panel"><div class="runtime-panel__heading"><h2>最近采集运行</h2><span class="runtime-muted">仅展示安全摘要</span></div><div class="table-responsive"><table class="table runtime-table"><thead><tr><th>连接器</th><th>状态</th><th>结果分类</th><th>开始时间</th><th>完成时间</th><th>耗时</th><th>发现数</th></tr></thead><tbody data-collections></tbody></table></div></section>
+  <p class="runtime-updated">更新时间：<time data-updated>-</time></p>
+</main>{% endblock %}
+{% block script %}<script src="{% static 'js/runtime-centers.js' %}?v=1"></script>{% endblock %}

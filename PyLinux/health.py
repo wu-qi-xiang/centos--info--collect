@@ -1,7 +1,9 @@
 from django.db import DatabaseError, connection
 from django.db.models import Count
 from django.http import HttpResponse, JsonResponse
+from django.utils import timezone
 from django.views.decorators.http import require_GET
+from pathlib import Path
 
 
 def database_is_ready():
@@ -190,6 +192,7 @@ def prometheus_metrics_text(values):
 
 @require_GET
 def runtime_status(request):
+    from django.conf import settings
     if not request.session.get('is_login') or not request.session.get('user_id'):
         return JsonResponse({'ok': False, 'code': 'unauthorized'}, status=401)
 
@@ -210,7 +213,12 @@ def runtime_status(request):
     return JsonResponse({
         'ok': True,
         'status': 'ready',
+        'updated_at': timezone.localtime(timezone.now()).strftime('%Y-%m-%d %H:%M:%S'),
         'database': 'ready',
+        'special_directory': {
+            'label': '095 专用目录',
+            'available': (Path(settings.BASE_DIR) / 'p0095').is_dir(),
+        },
         'counts': counts,
         'worker': worker,
         'health': health,

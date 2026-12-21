@@ -121,6 +121,7 @@
                         {% endif %}
                         <li class="sidebar-subnav-heading"><span>运维治理</span></li>
                         <li><a class="nav-link sidebar-subnav-link" href="{% url 'devops:dashboard' %}"><i class="fas fa-gauge-high"></i><span>工作台概览</span></a></li>
+                        {% if request.session.is_login and devops_navigation.can_manage_security %}<li><a class="nav-link sidebar-subnav-link" href="{% url 'devops:runtime_status_center' %}"><i class="fas fa-heart-pulse"></i><span>运行状态中心</span></a></li><li><a class="nav-link sidebar-subnav-link" href="{% url 'devops:collection_management' %}"><i class="fas fa-database"></i><span>采集管理中心</span></a></li>{% endif %}
                         {% if devops_navigation.can_view_service %}<li><a class="nav-link sidebar-subnav-link" href="{% url 'devops:service_topology' %}"><i class="fas fa-sitemap"></i><span>服务治理</span></a></li>{% endif %}
                         {% if devops_navigation.can_view_alert %}<li><a class="nav-link sidebar-subnav-link" href="{% url 'devops:incidents_page' %}"><i class="fas fa-triangle-exclamation"></i><span>事件处置</span></a></li>{% endif %}
                         {% if devops_navigation.can_view_audit %}<li><a class="nav-link sidebar-subnav-link" href="{% url 'devops:audit_logs' %}"><i class="fas fa-clipboard-list"></i><span>审计日志</span></a></li>{% endif %}

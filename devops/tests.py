@@ -85,6 +85,37 @@ from .services import (
 )
 
 
+class RuntimeCollectionCenterTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create(user='collection-admin', email='collection-admin@example.com', password='x', confirm_pwd='x')
+        DevOpsRole.objects.create(user=self.user, role=DevOpsRole.ROLE_ADMIN)
+        session = self.client.session
+        session['is_login'] = True
+        session['user_id'] = self.user.id
+        session['user_name'] = self.user.user
+        session.save()
+
+    def test_collection_management_is_admin_only_and_read_only(self):
+        response = self.client.get('/devops/api/collection-management/')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.json()['manual_retry_available'])
+        self.assertNotIn('config_encrypted', response.content.decode('utf-8'))
+        self.assertNotIn('password', response.content.decode('utf-8').lower())
+
+    def test_collection_management_denies_viewer(self):
+        viewer = User.objects.create(user='collection-viewer', email='collection-viewer@example.com', password='x', confirm_pwd='x')
+        DevOpsRole.objects.create(user=viewer, role=DevOpsRole.ROLE_VIEWER)
+        session = self.client.session
+        session['user_id'] = viewer.id
+        session['user_name'] = viewer.user
+        session.save()
+
+        response = self.client.get('/devops/api/collection-management/')
+
+        self.assertEqual(response.status_code, 403)
+
+
 def close_test_caches():
     for backend in caches.all():
         backend.close()
