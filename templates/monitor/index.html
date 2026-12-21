@@ -4,16 +4,15 @@
 {% block title %}监控设置 - Linux监控系统{% endblock %}
 
 {% block content %}
-<div class="container-fluid px-4">
+<div class="container-fluid px-4 ops-monitor-page">
     <!-- 页面标题 -->
     <div class="row mb-4">
         <div class="col-12">
-            <div class="d-flex align-items-center">
+            <div class="ops-page-header ops-hero">
                 <div>
-                    <h1 class="h3 mb-0">
-                        <i class="fas fa-chart-line me-2"></i>监控告警设置
-                    </h1>
-                    <p class="text-muted mb-0">配置服务器监控阈值和告警通知</p>
+                    <div class="ops-eyebrow">MONITORING / CONFIGURATION</div>
+                    <h1 class="ops-page-title"><i class="fas fa-chart-line me-2" aria-hidden="true"></i>监控告警设置</h1>
+                    <p class="ops-page-subtitle">配置服务器监控阈值和告警通知。</p>
                 </div>
             </div>
         </div>
@@ -22,13 +21,13 @@
     <div class="row">
         <!-- 监控配置表单 -->
         <div class="col-lg-8">
-            <div class="form-custom">
+            <div class="form-custom ops-panel">
                 <div class="d-flex align-items-center mb-4">
                     <div class="me-3">
                         <i class="fas fa-envelope fa-2x text-primary"></i>
                     </div>
                     <div>
-                        <h4 class="mb-1">邮件告警配置</h4>
+                         <h4 class="mb-1">邮件告警配置</h4>
                         <p class="text-muted mb-0">设置监控阈值，当服务器资源使用超过阈值时自动发送邮件告警</p>
                     </div>
                 </div>
@@ -196,7 +195,7 @@
 
         <!-- 监控状态面板 -->
         <div class="col-lg-4">
-            <div class="card-custom">
+            <div class="card-custom ops-panel">
                 <div class="card-body">
                     <h5 class="card-title">
                         <i class="fas fa-info-circle me-2"></i>监控状态
@@ -225,7 +224,7 @@
             </div>
 
             <!-- 告警历史 -->
-            <div class="card-custom mt-4">
+            <div class="card-custom ops-panel mt-4">
                 <div class="card-body">
                     <h6 class="card-title">
                         <i class="fas fa-history me-2"></i>最近告警

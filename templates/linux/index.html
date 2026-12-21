@@ -4,8 +4,9 @@
 {% block title %}运维控制台 - Linux监控系统{% endblock %}
 
 {% block content %}
-<div class="ops-page-header">
+<div class="ops-page-header ops-hero">
     <div>
+        <div class="ops-eyebrow">OPERATIONS OVERVIEW</div>
         <h1 class="ops-page-title">运维控制台</h1>
         <p class="ops-page-subtitle">主机资产、监控告警和 DevOps 自动化的统一入口。</p>
     </div>
@@ -15,10 +16,11 @@
     </div>
 </div>
 
-<div class="ops-stat-grid mb-3">
-    <div class="ops-stat">
+<div class="ops-stat-grid mb-3" aria-label="平台摘要">
+    <div class="ops-stat ops-stat--accent">
         <div class="ops-stat-label">服务器总数</div>
         <div class="ops-stat-value">{{ nwl|default:0 }}</div>
+        <div class="ops-stat-note"><span class="ops-status-dot ops-status-dot--success"></span>资产可见范围</div>
     </div>
     <div class="ops-stat">
         <div class="ops-stat-label">监控能力</div>
@@ -32,9 +34,9 @@
     </div>
 </div>
 
-<div class="row g-3">
+<div class="row g-3 ops-module-grid">
     <div class="col-lg-3 col-md-6">
-        <div class="card h-100">
+        <div class="card h-100 ops-module-card">
             <div class="card-body">
                 <i class="fas fa-server text-primary mb-3"></i>
                 <h5>服务器管理</h5>
@@ -44,7 +46,7 @@
         </div>
     </div>
     <div class="col-lg-3 col-md-6">
-        <div class="card h-100">
+        <div class="card h-100 ops-module-card">
             <div class="card-body">
                 <i class="fas fa-chart-line text-info mb-3"></i>
                 <h5>监控告警</h5>
@@ -54,7 +56,7 @@
         </div>
     </div>
     <div class="col-lg-3 col-md-6">
-        <div class="card h-100">
+        <div class="card h-100 ops-module-card">
             <div class="card-body">
                 <i class="fas fa-tools text-success mb-3"></i>
                 <h5>DevOps 自动化</h5>
@@ -64,7 +66,7 @@
         </div>
     </div>
     <div class="col-lg-3 col-md-6">
-        <div class="card h-100">
+        <div class="card h-100 ops-module-card">
             <div class="card-body">
                 <i class="fas fa-key text-warning mb-3"></i>
                 <h5>凭据管理</h5>
@@ -77,24 +79,24 @@
 
 <div class="row g-3 mt-1">
     <div class="col-lg-8">
-        <div class="card">
-            <div class="card-header">推荐工作流</div>
+        <div class="card ops-panel">
+            <div class="card-header"><span>推荐工作流</span><span class="ops-panel-kicker">START HERE</span></div>
             <div class="card-body">
                 <div class="row g-3">
                     <div class="col-md-4">
-                        <div class="border rounded p-3 h-100">
+                        <div class="ops-step h-100">
                             <strong>1. 录入主机</strong>
                             <p class="text-muted mb-0 mt-2">添加 SSH 登录信息，按分组和标签管理资产。</p>
                         </div>
                     </div>
                     <div class="col-md-4">
-                        <div class="border rounded p-3 h-100">
+                        <div class="ops-step h-100">
                             <strong>2. 配置监控</strong>
                             <p class="text-muted mb-0 mt-2">设置阈值和通知渠道，跟踪历史趋势。</p>
                         </div>
                     </div>
                     <div class="col-md-4">
-                        <div class="border rounded p-3 h-100">
+                        <div class="ops-step h-100">
                             <strong>3. 自动化操作</strong>
                             <p class="text-muted mb-0 mt-2">通过审批流执行高风险命令和发布动作。</p>
                         </div>
@@ -104,8 +106,8 @@
         </div>
     </div>
     <div class="col-lg-4">
-        <div class="card">
-            <div class="card-header">快捷入口</div>
+        <div class="card ops-panel">
+            <div class="card-header"><span>快捷入口</span><span class="ops-panel-kicker">SHORTCUTS</span></div>
             <div class="card-body d-grid gap-2">
                 {% if can_manage_hosts %}
                 <a class="btn btn-outline-primary text-start" href="{% url 'linux_create' %}"><i class="fas fa-plus me-2"></i>新增服务器</a>

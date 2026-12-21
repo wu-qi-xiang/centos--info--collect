@@ -1316,6 +1316,8 @@ def push_alertmanager_firing_alerts(alertmanager, payload, dedupe=False):
             if alert['status'] == 'resolved':
                 if event:
                     update_alert_status(event, 'resolved', 'system', 'Alertmanager 恢复')
+                    for cid in configs:
+                        enqueue(event, 'external', cid, phase='resolved')
                     resolved += 1
                 continue
             host = _alertmanager_matching_host(alert)

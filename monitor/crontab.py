@@ -1,5 +1,6 @@
 import time
 import math
+import threading
 from django.core.cache import cache
 from .collection import collect_hosts
 
@@ -70,13 +71,40 @@ def record_collection_failure(host, exc):
     return record_alert(host, 'collector', message, AlertEvent.LEVEL_CRITICAL)
 
 
+_collection_clients = {}
+_collection_clients_lock = threading.Lock()
+
+
+def _close_collection_client(host):
+    with _collection_clients_lock:
+        ssh = _collection_clients.pop(host.pk, None)
+    if ssh:
+        try:
+            transport = ssh.get_transport()
+            if transport:
+                transport.close()
+        except Exception:
+            pass
+        try:
+            ssh.close()
+        except Exception:
+            pass
+
+
 def _collect(host):
     ssh = create_host_ssh_client(host)
+    with _collection_clients_lock:
+        _collection_clients[host.pk] = ssh
     try:
         ssh.collection_timeout = 5
         return collect_remote_usage(ssh)
     finally:
+        with _collection_clients_lock:
+            _collection_clients.pop(host.pk, None)
         ssh.close()
+
+
+_collect.cancel = _close_collection_client
 
 
 def monitor_send_email():

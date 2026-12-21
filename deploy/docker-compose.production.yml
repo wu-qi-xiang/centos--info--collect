@@ -53,6 +53,25 @@ services:
       postgres:
         condition: service_healthy
 
+  scheduler:
+    env_file: !reset
+      - path: ${PRODUCTION_ENV_FILE:?Set_PRODUCTION_ENV_FILE_to_an_untracked_environment_file}
+        required: true
+    environment:
+      DB_ENGINE: postgresql
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_CHARSET: ""
+      DJANGO_STATIC_ROOT: /app/staticfiles
+    volumes: !override
+      - static_data:/app/staticfiles
+      - uploads_data:/app/uploads
+      - logs_data:/app/logs
+    command: python manage.py devops_scheduler
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   nginx:
     image: nginx:1.27-alpine
     ports:

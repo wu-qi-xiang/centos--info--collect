@@ -6,6 +6,10 @@ def read_result(channel, limit, deadline):
     buffers = [bytearray(), bytearray()]
     while True:
         if time.monotonic() >= deadline:
+            try:
+                channel.close()
+            except Exception:
+                pass
             raise TimeoutError
         progress = False
         for buf, ready, recv in zip(buffers, (channel.recv_ready, channel.recv_stderr_ready),

@@ -1,6 +1,7 @@
 from datetime import timedelta
 
 from django.utils import timezone
+from django.db.models import Q
 
 from .models import AlertDelivery, AlertNotificationConfig, Monitor
 
@@ -20,8 +21,7 @@ def deliver(row, sender=None):
     event = row.event
     event.refresh_from_db()
     if event.status != row.phase:
-        if event.status != 'silenced':
-            claim.update(state='cancelled')
+        claim.update(state='cancelled')
         return None
     if is_alert_silenced(event.host, event.metric) or _alertmanager_is_silenced_for_maintenance(event.host):
         return None
@@ -74,7 +74,10 @@ def transport(row):
 
 
 def retry_due():
-    rows = AlertDelivery.objects.filter(state__in=['pending', 'sending'], due__lte=timezone.now(),
-                                       event__status__in=['open', 'resolved']).exclude(route='external')
+    rows = AlertDelivery.objects.filter(
+        state__in=['pending', 'sending'], due__lte=timezone.now(),
+    ).filter(
+        Q(event__status='open', phase='open') | Q(event__status='resolved', phase='resolved')
+    )
     for row in rows.order_by('due', 'id')[:100]:
         deliver(row)

@@ -49,6 +49,7 @@
                 hosts: [],
                 commands: [],
                 tasks: [],
+                taskFilters: { status: '', page: 1, limit: 20, total: 0, hasNext: false },
                 approvals: [],
                 deployments: [],
                 files: [],
@@ -279,7 +280,7 @@
                         apiFetch('/devops/api/dashboard/'),
                         apiFetch('/devops/api/hosts/'),
                         apiFetch('/devops/api/commands/?limit=20'),
-                        apiFetch('/devops/api/tasks/?limit=20'),
+                        apiFetch(this.taskQuery()),
                         apiFetch('/devops/api/approvals/?limit=50'),
                         apiFetch('/devops/api/deployments/?limit=20'),
                         apiFetch('/devops/api/files/?limit=20'),
@@ -289,6 +290,8 @@
                     this.hosts = hosts.results || [];
                     this.commands = commands.results || [];
                     this.tasks = tasks.results || [];
+                    this.taskFilters.total = tasks.total || 0;
+                    this.taskFilters.hasNext = !!tasks.has_next;
                     this.approvals = approvals.results || [];
                     this.syncApprovalComments();
                     this.deployments = deployments.results || [];
@@ -325,6 +328,33 @@
                 this.notice = '';
                 await this.loadAll();
                 this.refreshing = false;
+            },
+            taskQuery() {
+                const params = new URLSearchParams({
+                    limit: String(this.taskFilters.limit), page: String(this.taskFilters.page),
+                });
+                if (this.taskFilters.status) params.set('status', this.taskFilters.status);
+                return `/devops/api/tasks/?${params.toString()}`;
+            },
+            async loadTasks() {
+                const payload = await apiFetch(this.taskQuery());
+                this.tasks = payload.results || [];
+                this.taskFilters.total = payload.total || 0;
+                this.taskFilters.hasNext = !!payload.has_next;
+            },
+            async filterTasks() {
+                this.taskFilters.page = 1;
+                await this.loadTasks();
+            },
+            async nextTaskPage() {
+                if (!this.taskFilters.hasNext) return;
+                this.taskFilters.page += 1;
+                await this.loadTasks();
+            },
+            async previousTaskPage() {
+                if (this.taskFilters.page <= 1) return;
+                this.taskFilters.page -= 1;
+                await this.loadTasks();
             },
             async loadMetrics() {
                 if (!this.metricFilters.host) return;
@@ -792,16 +822,16 @@
                         </div>
                     </div>
                     <div class="vue-panel">
-                        <div class="vue-panel-header"><h2 class="vue-panel-title"><i class="fas fa-bars-progress"></i>任务记录</h2><span class="vue-panel-count">[[ tasks.length ]] 条</span></div>
+                        <div class="vue-panel-header"><h2 class="vue-panel-title"><i class="fas fa-bars-progress"></i>任务记录</h2><div><select class="form-select form-select-sm d-inline-block" style="width:auto" v-model="taskFilters.status" @change="filterTasks"><option value="">全部状态</option><option value="pending">等待执行</option><option value="running">执行中</option><option value="success">全部成功</option><option value="partial">部分成功</option><option value="failed">全部失败</option><option value="blocked">已拦截</option><option value="unknown">结果未知</option></select><span class="vue-panel-count ms-2">[[ taskFilters.total ]] 条</span></div></div>
                         <div class="vue-panel-body">
                             <div class="vue-command-list" v-if="tasks.length">
                                 <div class="vue-command-row" v-for="task in tasks" :key="task.id">
-                                    <div class="vue-row-main"><div class="vue-row-title"># [[ task.id ]] · [[ task.name ]]</div><div class="vue-row-meta"><span>[[ task.host_count ]] 台主机</span><span>[[ task.created_at || '-' ]]</span></div><code>[[ shortText(task.command, 70) ]]</code><div class="vue-row-note">[[ task.summary || '等待执行结果回写' ]]</div></div>
+                                    <div class="vue-row-main"><div class="vue-row-title"># [[ task.id ]] · [[ task.name ]]</div><div class="vue-row-meta"><span>[[ task.completed_host_count ]]/[[ task.host_count ]] 台主机</span><span>[[ task.progress_percent ]]%</span><span>[[ task.created_at || '-' ]]</span></div><div class="progress mt-1" style="height:6px"><div class="progress-bar" role="progressbar" :style="{width: task.progress_percent + '%'}" :aria-valuenow="task.progress_percent" aria-valuemin="0" aria-valuemax="100"></div></div><code>[[ shortText(task.command, 70) ]]</code><div class="vue-row-note">[[ task.summary || '等待执行结果回写' ]]</div></div>
                                     <a class="btn btn-sm btn-outline-primary vue-row-action" :href="'/devops/tasks/' + task.id + '/'">查看详情</a>
                                     <span class="vue-status" :class="statusClass(task.status)"><i :class="statusIcon(task.status)"></i>[[ task.status_label ]]</span>
                                 </div>
                             </div>
-                            <div class="vue-empty" v-else>暂无批量任务</div>
+                            <div class="vue-empty" v-else>暂无批量任务</div><div class="d-flex justify-content-between mt-2"><button class="btn btn-sm btn-outline-secondary" type="button" @click="previousTaskPage" :disabled="taskFilters.page <= 1">上一页</button><span class="text-muted small align-self-center">第 [[ taskFilters.page ]] 页</span><button class="btn btn-sm btn-outline-secondary" type="button" @click="nextTaskPage" :disabled="!taskFilters.hasNext">下一页</button></div>
                         </div>
                     </div>
                 </section>

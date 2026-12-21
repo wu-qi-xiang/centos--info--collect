@@ -1,7 +1,7 @@
 /* Scoped Geist-inspired control-plane shell. */
 body.ops-console {
     --ops-console-topbar-height: 48px;
-    --ops-console-focus: #0070f3;
+    --ops-console-focus: var(--ops-primary);
     --ops-console-active: #edf5ff;
     --ops-console-code: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
     background: var(--ops-bg) !important;
@@ -55,6 +55,8 @@ body.ops-console .app-topbar-context {
     min-width: 0;
     gap: 10px;
 }
+
+body.ops-console .app-sidebar .sidebar-inner { overflow-y: auto; max-height: 100vh; }
 
 body.ops-console .app-topbar-kicker {
     color: var(--ops-subtle);
@@ -111,6 +113,59 @@ body.ops-console .sidebar-parent-row .sidebar-parent-link {
 
 body.ops-console .sidebar-parent-link::after {
     content: none;
+}
+
+body.ops-console .navbar-custom .nav-link,
+body.ops-console .sidebar-disclosure,
+body.ops-console .ops-hero .btn { min-height: 36px; }
+
+body.ops-console .ops-dashboard-page .table thead th {
+    color: var(--ops-subtle);
+    font-size: 11px;
+    font-weight: 750;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+}
+
+body.ops-console .ops-dashboard-page .table tbody td { vertical-align: middle; overflow-wrap: anywhere; }
+
+/* Shared summary layout for the Vue workspaces. */
+body.ops-console :is(.ops-console-kind-dashboard .ops-grid, .ops-workbench-dashboard .ops-workbench-stats) {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+}
+
+body.ops-console :is(.ops-console-kind-dashboard .ops-card, .ops-workbench-stats .vue-stat-card, .ops-console-kind-monitor .ops-rule-workbench) {
+    min-width: 0;
+    border: 1px solid var(--ops-border);
+    border-radius: var(--ops-radius);
+    background: var(--ops-surface);
+    box-shadow: var(--ops-shadow);
+    font-variant-numeric: tabular-nums;
+}
+
+body.ops-console .ops-console-kind-dashboard .ops-card-value {
+    color: var(--ops-primary);
+    font-size: clamp(20px, 2vw, 28px);
+}
+
+body.ops-console .ops-console-kind-monitor .ops-rule-workbench__head {
+    flex-wrap: wrap;
+    border-bottom: 1px solid var(--ops-border);
+    padding: 16px;
+    background: var(--ops-surface-soft);
+}
+
+@media (max-width: 1080px) {
+    body.ops-console :is(.ops-console-kind-dashboard .ops-grid, .ops-workbench-dashboard .ops-workbench-stats) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 480px) {
+    body.ops-console .ops-workbench-dashboard .ops-workbench-stats { grid-template-columns: minmax(0, 1fr); }
+    body.ops-console .sidebar-parent-row .sidebar-disclosure { min-width: 44px; min-height: 44px; }
 }
 
 body.ops-console .sidebar-disclosure {

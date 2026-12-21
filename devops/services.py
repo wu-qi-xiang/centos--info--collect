@@ -1808,10 +1808,22 @@ def mark_background_failure(target, args, exc):
         obj.save(update_fields=['status', 'error', 'finished_at'])
         return
     if isinstance(obj, BatchTask):
-        obj.status = BatchTask.STATUS_FAILED
-        obj.summary = message[:300]
-        obj.finished_at = timezone.now()
-        obj.save(update_fields=['status', 'summary', 'finished_at'])
+        if not isinstance(exc, TimeoutError):
+            obj.status = BatchTask.STATUS_FAILED
+            obj.summary = message[:300]
+            obj.finished_at = timezone.now()
+            obj.save(update_fields=['status', 'summary', 'finished_at'])
+            return
+        unknown = '后台任务结果未知：%s；未自动重放，晚到结果不会覆盖此状态' % str(exc)
+        updated = BatchTask.objects.filter(
+            id=obj.id, status=BatchTask.STATUS_RUNNING,
+        ).update(status=BatchTask.STATUS_UNKNOWN, summary=unknown, finished_at=timezone.now())
+        if updated:
+            BatchTaskResult.objects.filter(
+                task_id=obj.id,
+                status__in=[CommandExecution.STATUS_PENDING, CommandExecution.STATUS_RUNNING],
+            ).update(status=CommandExecution.STATUS_UNKNOWN, error=unknown)
+        obj.refresh_from_db()
         return
     if isinstance(obj, FileDistribution):
         obj.status = FileDistribution.STATUS_FAILED
@@ -2513,15 +2525,45 @@ def execute_batch_task(task, role=DevOpsRole.ROLE_OPERATOR):
     success_count = 0
     failed_count = 0
     for host in task.hosts.all():
+        with transaction.atomic():
+            locked_task = BatchTask.objects.select_for_update().get(id=task.id)
+            if locked_task.status != BatchTask.STATUS_RUNNING:
+                task.refresh_from_db()
+                return task
+            result = BatchTaskResult.objects.filter(task=locked_task, host=host).order_by('id').first()
+            if result and result.status != CommandExecution.STATUS_PENDING:
+                continue
+            if not result:
+                result = BatchTaskResult.objects.create(task=locked_task, host=host)
+            claimed = BatchTaskResult.objects.filter(
+                id=result.id, status=CommandExecution.STATUS_PENDING,
+            ).update(status=CommandExecution.STATUS_RUNNING)
+            if not claimed:
+                continue
+        task.refresh_from_db()
+        if task.status != BatchTask.STATUS_RUNNING:
+            return task
         record = CommandExecution.objects.create(
             host=host,
             command=task.command,
             created_by=task.created_by,
         )
+        attached = BatchTaskResult.objects.filter(
+            id=result.id, status=CommandExecution.STATUS_RUNNING,
+        ).update(command_execution=record)
+        task.refresh_from_db()
+        result.refresh_from_db()
+        if not attached or task.status != BatchTask.STATUS_RUNNING or result.status != CommandExecution.STATUS_RUNNING:
+            record.status = CommandExecution.STATUS_UNKNOWN
+            record.failure_kind = 'late_worker'
+            record.error = '任务已超时或被其他 Worker 抢占，未下发 SSH 命令'
+            record.finished_at = timezone.now()
+            record.save(update_fields=['status', 'failure_kind', 'error', 'finished_at'])
+            continue
         execute_command_record(record, role)
-        BatchTaskResult.objects.create(
-            task=task,
-            host=host,
+        BatchTaskResult.objects.filter(
+            id=result.id, status=CommandExecution.STATUS_RUNNING,
+        ).update(
             command_execution=record,
             status=record.status,
             output=record.output,
@@ -2532,15 +2574,15 @@ def execute_batch_task(task, role=DevOpsRole.ROLE_OPERATOR):
             success_count += 1
         else:
             failed_count += 1
-    if success_count and failed_count:
-        task.status = BatchTask.STATUS_PARTIAL
-    elif success_count:
-        task.status = BatchTask.STATUS_SUCCESS
-    else:
-        task.status = BatchTask.STATUS_FAILED
-    task.summary = '成功 %s 台，失败 %s 台' % (success_count, failed_count)
-    task.finished_at = timezone.now()
-    task.save()
+    status = BatchTask.STATUS_PARTIAL if success_count and failed_count else (
+        BatchTask.STATUS_SUCCESS if success_count else BatchTask.STATUS_FAILED
+    )
+    BatchTask.objects.filter(id=task.id, status=BatchTask.STATUS_RUNNING).update(
+        status=status,
+        summary='成功 %s 台，失败 %s 台' % (success_count, failed_count),
+        finished_at=timezone.now(),
+    )
+    task.refresh_from_db()
     return task
 
 

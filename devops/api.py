@@ -375,7 +375,14 @@ def scoped_approval_queryset(visible_hosts):
     ).distinct()
 
 
-def serialize_task(task, visible_hosts=None):
+def serialize_task(task, visible_hosts=None, host_count=None, completed_count=None):
+    if host_count is None:
+        host_count = visible_host_count(task.hosts, visible_hosts)
+    if completed_count is None:
+        result_queryset = task.results.exclude(status=CommandExecution.STATUS_PENDING)
+        if visible_hosts is not None:
+            result_queryset = result_queryset.filter(host__in=visible_hosts)
+        completed_count = result_queryset.values('host_id').distinct().count()
     return {
         'id': task.id,
         'name': task.name,
@@ -386,7 +393,9 @@ def serialize_task(task, visible_hosts=None):
         'created_by': task.created_by,
         'created_at': iso(task.created_at),
         'finished_at': iso(task.finished_at),
-        'host_count': visible_host_count(task.hosts, visible_hosts),
+        'host_count': host_count,
+        'completed_host_count': completed_count,
+        'progress_percent': int(completed_count * 100 / host_count) if host_count else 0,
     }
 
 
@@ -1579,7 +1588,41 @@ def tasks(request):
     visible_hosts = visible_hosts_for_request(request)
     if request.method == 'GET':
         queryset = BatchTask.objects.filter(hosts__in=visible_hosts).distinct()
-        return JsonResponse({'ok': True, 'results': [serialize_task(item, visible_hosts) for item in limit_queryset(request, queryset)]})
+        status_filter = request.GET.get('status', '').strip()
+        valid_statuses = {value for value, _label in BatchTask.STATUS_CHOICES}
+        if status_filter in valid_statuses:
+            queryset = queryset.filter(status=status_filter)
+        try:
+            page = max(1, int(request.GET.get('page', 1)))
+        except (TypeError, ValueError):
+            page = 1
+        try:
+            page_size = max(1, min(int(request.GET.get('limit', 50)), 200))
+        except (TypeError, ValueError):
+            page_size = 50
+        queryset = queryset.order_by('-created_at', '-id')
+        total = queryset.count()
+        items = list(queryset[(page - 1) * page_size:page * page_size])
+        item_ids = [item.id for item in items]
+        host_counts = dict(BatchTask.objects.filter(
+            id__in=item_ids, hosts__in=visible_hosts,
+        ).annotate(count=models.Count('hosts', distinct=True)).values_list('id', 'count'))
+        result_counts = dict(BatchTask.objects.filter(id__in=item_ids).values('id').annotate(
+            count=models.Count('results__host', distinct=True,
+                               filter=models.Q(results__status__in=[
+                                   CommandExecution.STATUS_RUNNING,
+                                   CommandExecution.STATUS_SUCCESS,
+                                   CommandExecution.STATUS_FAILED,
+                                   CommandExecution.STATUS_BLOCKED,
+                                   CommandExecution.STATUS_UNKNOWN,
+                               ], results__host__in=visible_hosts)),
+        ).values_list('id', 'count'))
+        return JsonResponse({'ok': True, 'results': [serialize_task(
+            item, visible_hosts, host_counts.get(item.id, 0), result_counts.get(item.id, 0),
+        ) for item in items],
+                             'page': page, 'limit': page_size, 'total': total,
+                             'has_next': page * page_size < total,
+                             'status': status_filter if status_filter in valid_statuses else ''})
 
     if not has_role(request, DevOpsRole.ROLE_OPERATOR, MODULE_TASK):
         return api_error('没有批量任务权限', status=403, code='forbidden')
